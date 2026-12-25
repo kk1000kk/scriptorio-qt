@@ -3,6 +3,7 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QToolButton, QWidget
 
+from .i18n import tr
 from .tags import canonical_tag
 from .workdir import fold
 
@@ -16,13 +17,13 @@ class TagBar(QWidget):
         self.available: list[str] = []
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel("Tags:"))
+        layout.addWidget(QLabel(tr("Tags:")))
         self._chips = QHBoxLayout()
         layout.addLayout(self._chips)
         self.combo = QComboBox(editable=True)
         self.combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.combo.setMinimumWidth(160)
-        self.combo.lineEdit().setPlaceholderText("Add a tag...")
+        self.combo.lineEdit().setPlaceholderText(tr("Add a tag..."))
         self.combo.textActivated.connect(self.add)
         self.combo.lineEdit().returnPressed.connect(lambda: self.add(self.combo.currentText()))
         layout.addWidget(self.combo)
@@ -35,7 +36,7 @@ class TagBar(QWidget):
         while self._chips.count():
             self._chips.takeAt(0).widget().deleteLater()
         for tag in self.tags:
-            chip = QToolButton(text=f"{tag}  \u00d7", toolTip=f'Remove the tag "{tag}"')
+            chip = QToolButton(text=f"{tag}  \u00d7", toolTip=tr('Remove the tag "{tag}"').format(tag=tag))
             chip.clicked.connect(lambda _=False, t=tag: self.remove(t))
             self._chips.addWidget(chip)
         self.combo.blockSignals(True)

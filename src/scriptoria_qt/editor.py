@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
+from .i18n import tr
+
 
 def _format(color: str | None = None, bold: bool = False, italic: bool = False) -> QTextCharFormat:
     fmt = QTextCharFormat()
@@ -137,21 +139,21 @@ class FindDialog(QDialog):
     def __init__(self, editor: Editor, parent=None):
         super().__init__(parent)
         self.editor = editor
-        self.setWindowTitle("Find and Replace")
+        self.setWindowTitle(tr("Find and Replace"))
         self.find_edit = QLineEdit()
         self.replace_edit = QLineEdit()
-        self.case_box = QCheckBox("Match &case")
-        self.words_box = QCheckBox("&Whole words")
+        self.case_box = QCheckBox(tr("Match &case"))
+        self.words_box = QCheckBox(tr("&Whole words"))
         self._buttons = [
-            (QPushButton("Find &Next"), lambda: self.find(False)),
-            (QPushButton("Find &Previous"), lambda: self.find(True)),
-            (QPushButton("&Replace"), self.replace),
-            (QPushButton("Replace &All"), self.replace_all),
+            (QPushButton(tr("Find &Next")), lambda: self.find(False)),
+            (QPushButton(tr("Find &Previous")), lambda: self.find(True)),
+            (QPushButton(tr("&Replace")), self.replace),
+            (QPushButton(tr("Replace &All")), self.replace_all),
         ]
         layout = QGridLayout(self)
-        layout.addWidget(QLabel("Find:"), 0, 0)
+        layout.addWidget(QLabel(tr("Find:")), 0, 0)
         layout.addWidget(self.find_edit, 0, 1)
-        layout.addWidget(QLabel("Replace with:"), 1, 0)
+        layout.addWidget(QLabel(tr("Replace with:")), 1, 0)
         layout.addWidget(self.replace_edit, 1, 1)
         layout.addWidget(self.case_box, 2, 1)
         layout.addWidget(self.words_box, 3, 1)
@@ -181,7 +183,7 @@ class FindDialog(QDialog):
         self.find_edit.selectAll()
 
     def _not_found(self) -> None:
-        QMessageBox.information(self, self.windowTitle(), f'Search string "{self.search_text()}" not found.')
+        QMessageBox.information(self, self.windowTitle(), tr('Search string "{text}" not found.').format(text=self.search_text()))
 
     def find(self, backward: bool) -> bool:
         found = self.editor.find_text(
@@ -200,6 +202,6 @@ class FindDialog(QDialog):
             self.search_text(), self.replace_edit.text(), self.case_box.isChecked(), self.words_box.isChecked()
         )
         if count:
-            QMessageBox.information(self, self.windowTitle(), f"Replaced {count} occurrence(s).")
+            QMessageBox.information(self, self.windowTitle(), tr("Replaced {count} occurrence(s).").format(count=count))
         else:
             self._not_found()

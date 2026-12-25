@@ -99,6 +99,15 @@ The Pascal source is in `scriptoria-code/` for reference only.
 9. While tags are checked, the result list shows only the images that have all the checked tags.
 10. The tag filter and the text search work together: a result must agree with the two.
 
+## Languages
+
+1. The interface is in English or French.
+2. The default is the language of the system. English shows if the system language has no catalog.
+3. Options > Language selects System language, English or Français. The change applies at the next start.
+4. A catalog is a JSON file, `src/scriptoria_qt/locales/<code>.json`: English text to translated text.
+5. To add a language, add one catalog file. A test makes sure that each catalog is complete.
+6. The standard dialogs of Qt (file dialog, Save/Discard/Cancel) use the catalogs of Qt.
+
 ## Help
 
 1. About shows the version, the license and the credit to Scriptoria.
@@ -116,6 +125,8 @@ src/scriptoria_qt/
   workdir.py       image list, natural sort, transcript path, search, no Qt
   tags.py          tags.json files, no Qt
   tag_bar.py       tags of the open image
+  i18n.py          tr() and the language selection
+  locales/fr.json  French catalog
 tests/
   test_adjustments.py
   test_workdir.py
@@ -128,5 +139,4 @@ tests/
 - Rendered Markdown preview
 - Automatic save
 - Automatic transcription (OCR, HTR)
-- Translations of the interface
 - Print

@@ -3,15 +3,17 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import QApplication
 
+from .i18n import set_language
 from .main_window import APP_NAME, MainWindow
 
 
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    set_language(QSettings(APP_NAME, APP_NAME).value("language", ""), app)
     window = MainWindow()
     window.show()
     # With no argument, start from the root directory of the last session.

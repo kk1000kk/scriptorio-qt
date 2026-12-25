@@ -6,7 +6,7 @@ from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QSettings, Qt, QTimer
+from PySide6.QtCore import QDir, QLocale, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QImageReader, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from .adjustments import SliderDialog
 from .editor import Editor, FindDialog
+from .i18n import available_languages, tr
 from .image_view import ImageView
 from .tag_bar import TagBar
 from .tags import all_tags, available_tags, image_tags, set_image_tags
@@ -93,9 +94,9 @@ class MainWindow(QMainWindow):
         for column in range(1, self.model.columnCount()):
             self.tree.hideColumn(column)
         self.tree.selectionModel().currentChanged.connect(self._tree_current_changed)
-        self.dock = QDockWidget("Explorer")
+        self.dock = QDockWidget(tr("Explorer"))
         self.dock.setObjectName("images_dock")
-        self.search_edit = QLineEdit(placeholderText="Search the transcripts...", clearButtonEnabled=True)
+        self.search_edit = QLineEdit(placeholderText=tr("Search the transcripts..."), clearButtonEnabled=True)
         self.results = QListWidget()
         self.results.setWordWrap(True)
         self.results.itemClicked.connect(self._open_result)
@@ -111,7 +112,9 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.tags_button = QToolButton(text="Tags", toolTip="Show only the images that have all the selected tags")
+        self.tags_button = QToolButton(
+            text=tr("Tags"), toolTip=tr("Show only the images that have all the selected tags")
+        )
         self.tags_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.tags_menu = QMenu(self.tags_button)
         self.tags_menu.aboutToShow.connect(self._fill_tags_menu)
@@ -154,62 +157,63 @@ class MainWindow(QMainWindow):
     def _make_actions(self) -> None:
         std = QKeySequence.StandardKey
         a = self._action
-        self.act_open = a("&Open...", self.open_dialog, std.Open, "document-open")
-        self.act_open_folder = a("Open &Folder...", self.open_folder_dialog, "Ctrl+Shift+O", "folder-open")
-        self.act_save = a("&Save", self.save, std.Save, "document-save")
-        self.act_exit = a("E&xit", self.close, "Ctrl+Q", "application-exit")
+        self.act_open = a(tr("&Open..."), self.open_dialog, std.Open, "document-open")
+        self.act_open_folder = a(tr("Open &Folder..."), self.open_folder_dialog, "Ctrl+Shift+O", "folder-open")
+        self.act_save = a(tr("&Save"), self.save, std.Save, "document-save")
+        self.act_exit = a(tr("E&xit"), self.close, "Ctrl+Q", "application-exit")
 
-        self.act_previous = a("&Previous Image", lambda: self.go(-1), "Alt+Left", "go-previous")
-        self.act_next = a("&Next Image", lambda: self.go(1), "Alt+Right", "go-next")
-        self.act_zoom_in = a("Zoom &In", self.view.zoom_in, "Ctrl++", "zoom-in")
-        self.act_zoom_out = a("Zoom &Out", self.view.zoom_out, "Ctrl+-", "zoom-out")
-        self.act_fit = a("&Fit to Window", self.view.fit, "Ctrl+9", "zoom-fit-best")
-        self.act_actual = a("&Actual Size", self.view.actual_size, "Ctrl+0", "zoom-original")
-        self.act_brightness = a("&Brightness/Contrast...", self.brightness_contrast)
-        self.act_color = a("&Color Balance...", self.color_balance)
+        self.act_previous = a(tr("&Previous Image"), lambda: self.go(-1), "Alt+Left", "go-previous")
+        self.act_next = a(tr("&Next Image"), lambda: self.go(1), "Alt+Right", "go-next")
+        self.act_zoom_in = a(tr("Zoom &In"), self.view.zoom_in, "Ctrl++", "zoom-in")
+        self.act_zoom_out = a(tr("Zoom &Out"), self.view.zoom_out, "Ctrl+-", "zoom-out")
+        self.act_fit = a(tr("&Fit to Window"), self.view.fit, "Ctrl+9", "zoom-fit-best")
+        self.act_actual = a(tr("&Actual Size"), self.view.actual_size, "Ctrl+0", "zoom-original")
+        self.act_brightness = a(tr("&Brightness/Contrast..."), self.brightness_contrast)
+        self.act_color = a(tr("&Color Balance..."), self.color_balance)
 
-        self.act_undo = a("&Undo", self.editor.undo, std.Undo, "edit-undo", False)
-        self.act_redo = a("&Redo", self.editor.redo, std.Redo, "edit-redo", False)
-        self.act_cut = a("Cu&t", self.editor.cut, std.Cut, "edit-cut", False)
-        self.act_copy = a("&Copy", self.editor.copy, std.Copy, "edit-copy", False)
-        self.act_paste = a("&Paste", self.editor.paste, std.Paste, "edit-paste")
+        self.act_undo = a(tr("&Undo"), self.editor.undo, std.Undo, "edit-undo", False)
+        self.act_redo = a(tr("&Redo"), self.editor.redo, std.Redo, "edit-redo", False)
+        self.act_cut = a(tr("Cu&t"), self.editor.cut, std.Cut, "edit-cut", False)
+        self.act_copy = a(tr("&Copy"), self.editor.copy, std.Copy, "edit-copy", False)
+        self.act_paste = a(tr("&Paste"), self.editor.paste, std.Paste, "edit-paste")
         self.act_delete = a(
-            "&Delete", lambda: self.editor.textCursor().removeSelectedText(), None, "edit-delete", False
+            tr("&Delete"), lambda: self.editor.textCursor().removeSelectedText(), None, "edit-delete", False
         )
-        self.act_select_all = a("Select &All", self.editor.selectAll, std.SelectAll, "edit-select-all")
-        self.act_find = a("&Find...", lambda: self.find_dialog.open_for(False), std.Find, "edit-find")
-        self.act_find_next = a("Find &Next", lambda: self.find_dialog.find(False), "F3")
-        self.act_find_previous = a("Find Pre&vious", lambda: self.find_dialog.find(True), "Shift+F3")
+        self.act_select_all = a(tr("Select &All"), self.editor.selectAll, std.SelectAll, "edit-select-all")
+        self.act_find = a(tr("&Find..."), lambda: self.find_dialog.open_for(False), std.Find, "edit-find")
+        self.act_find_next = a(tr("Find &Next"), lambda: self.find_dialog.find(False), "F3")
+        self.act_find_previous = a(tr("Find Pre&vious"), lambda: self.find_dialog.find(True), "Shift+F3")
         self.act_replace = a(
-            "&Replace...", lambda: self.find_dialog.open_for(True), "Ctrl+H", "edit-find-replace"
+            tr("&Replace..."), lambda: self.find_dialog.open_for(True), "Ctrl+H", "edit-find-replace"
         )
-        self.act_search = a("&Search Transcripts...", self.focus_search, "Ctrl+Shift+F", "system-search")
-        self.act_font = a("Change F&ont...", self.change_font, None, "preferences-desktop-font")
-        self.act_about = a("&About", self.about, None, "help-about")
+        self.act_search = a(tr("&Search Transcripts..."), self.focus_search, "Ctrl+Shift+F", "system-search")
+        self.act_font = a(tr("Change F&ont..."), self.change_font, None, "preferences-desktop-font")
+        self.act_about = a(tr("&About"), self.about, None, "help-about")
 
         self.position_group = QActionGroup(self)
         self.position_actions = {}
+        labels = {"left": tr("Left"), "right": tr("Right"), "top": tr("Top"), "bottom": tr("Bottom")}
         for position in POSITIONS:
-            action = QAction(position.capitalize(), self, checkable=True)
+            action = QAction(labels[position], self, checkable=True)
             action.triggered.connect(lambda _=False, p=position: self.set_image_position(p))
             self.position_group.addAction(action)
             self.position_actions[position] = action
 
     def _make_menus(self) -> None:
         bar = self.menuBar()
-        menu = bar.addMenu("&File")
+        menu = bar.addMenu(tr("&File"))
         menu.addActions([self.act_open, self.act_open_folder, self.act_save])
         menu.addSeparator()
         menu.addAction(self.act_exit)
 
-        menu = bar.addMenu("&Image")
+        menu = bar.addMenu(tr("&Image"))
         menu.addActions([self.act_previous, self.act_next])
         menu.addSeparator()
         menu.addActions([self.act_zoom_in, self.act_zoom_out, self.act_fit, self.act_actual])
         menu.addSeparator()
         menu.addActions([self.act_brightness, self.act_color])
 
-        menu = bar.addMenu("&Text")
+        menu = bar.addMenu(tr("&Text"))
         menu.addActions([self.act_undo, self.act_redo])
         menu.addSeparator()
         menu.addActions([self.act_cut, self.act_copy, self.act_paste, self.act_delete, self.act_select_all])
@@ -219,13 +223,25 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction(self.act_font)
 
-        menu = bar.addMenu("&Options")
-        menu.addMenu("Image &Position").addActions(self.position_group.actions())
+        menu = bar.addMenu(tr("&Options"))
+        menu.addMenu(tr("Image &Position")).addActions(self.position_group.actions())
         menu.addAction(self.dock.toggleViewAction())
+        language_menu = menu.addMenu(tr("&Language"))
+        language_group = QActionGroup(self)
+        current = self.settings.value("language", "")
+        for code in [""] + available_languages():
+            name = tr("System language")
+            if code:
+                name = "English" if code == "en" else QLocale(code).nativeLanguageName().capitalize()
+            action = language_menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(code == current)
+            action.triggered.connect(lambda _=False, c=code: self.set_language(c))
+            language_group.addAction(action)
 
-        bar.addMenu("&Help").addAction(self.act_about)
+        bar.addMenu(tr("&Help")).addAction(self.act_about)
 
-        toolbar = self.addToolBar("Main")
+        toolbar = self.addToolBar(tr("Main"))
         toolbar.setObjectName("main_toolbar")
         toolbar.addActions([self.act_open, self.act_open_folder, self.act_save])
         toolbar.addSeparator()
@@ -293,6 +309,10 @@ class MainWindow(QMainWindow):
         self.splitter.insertWidget(0 if position in ("left", "top") else 1, self.view)
         self.position_actions[position].setChecked(True)
 
+    def set_language(self, code: str) -> None:
+        self.settings.setValue("language", code)
+        QMessageBox.information(self, APP_NAME, tr("The language changes when you start the application again."))
+
     def change_font(self) -> None:
         ok, font = QFontDialog.getFont(self.editor.font(), self)
         if ok:
@@ -303,13 +323,15 @@ class MainWindow(QMainWindow):
     def open_dialog(self) -> None:
         patterns = " ".join(f"*{ext}" for ext in IMAGE_EXTENSIONS)
         start = str(self.image_path.parent) if self.image_path else str(self.root or "")
-        name, _ = QFileDialog.getOpenFileName(self, "Open Image", start, f"Images ({patterns});;All files (*)")
+        name, _ = QFileDialog.getOpenFileName(
+            self, tr("Open Image"), start, f"{tr('Images')} ({patterns});;{tr('All files')} (*)"
+        )
         if name:
             self.open_path(Path(name))
 
     def open_folder_dialog(self) -> None:
         start = str(self.root) if self.root else self.settings.value("root", "")
-        name = QFileDialog.getExistingDirectory(self, "Open Folder", start)
+        name = QFileDialog.getExistingDirectory(self, tr("Open Folder"), start)
         if name:
             self.open_path(Path(name))
 
@@ -317,10 +339,10 @@ class MainWindow(QMainWindow):
         """Make the directory the top of the explorer."""
         self.root = directory
         self.tree.setRootIndex(self.model.setRootPath(str(directory)))
-        self.dock.setWindowTitle(f"Explorer - {directory.name}")
+        self.dock.setWindowTitle(f"{tr('Explorer')} - {directory.name}")
         self.settings.setValue("root", str(directory))
         self.filter_tags = []
-        self.tags_button.setText("Tags")
+        self.tags_button.setText(tr("Tags"))
         self.search_edit.clear()
         self.search()
 
@@ -352,14 +374,14 @@ class MainWindow(QMainWindow):
         reader.setAutoTransform(True)
         image = reader.read()
         if image.isNull():
-            QMessageBox.warning(self, APP_NAME, f'Cannot read the image "{path}".\n{reader.errorString()}')
+            QMessageBox.warning(self, APP_NAME, tr('Cannot read the image "{path}".').format(path=path) + "\n" + reader.errorString())
             self._select_current()
             return False
         transcript = transcript_path(path)
         try:
             text = transcript.read_text(encoding="utf-8") if transcript.exists() else ""
         except (OSError, UnicodeDecodeError) as error:
-            QMessageBox.warning(self, APP_NAME, f'Cannot read the transcript "{transcript}".\n{error}')
+            QMessageBox.warning(self, APP_NAME, tr('Cannot read the transcript "{path}".').format(path=transcript) + f"\n{error}")
             self._select_current()
             return False
         keep_zoom = self.view.has_image()
@@ -392,7 +414,7 @@ class MainWindow(QMainWindow):
             try:
                 transcript.write_text(text, encoding="utf-8")
             except OSError as error:
-                QMessageBox.critical(self, APP_NAME, f'Cannot write the transcript "{transcript}".\n{error}')
+                QMessageBox.critical(self, APP_NAME, tr('Cannot write the transcript "{path}".').format(path=transcript) + f"\n{error}")
                 return False
         self.editor.document().setModified(False)
         self._mark_current()
@@ -406,7 +428,9 @@ class MainWindow(QMainWindow):
         answer = QMessageBox.question(
             self,
             APP_NAME,
-            f'The transcript of "{self.image_path.name}" has unsaved changes.\nDo you want to save them?',
+            tr('The transcript of "{name}" has unsaved changes.\nDo you want to save them?').format(
+                name=self.image_path.name
+            ),
             buttons.Save | buttons.Discard | buttons.Cancel,
             buttons.Save,
         )
@@ -498,17 +522,19 @@ class MainWindow(QMainWindow):
                 more = "..." if end < len(match.text) else ""
                 add_row(("..." if start else "") + match.text[start:end].strip() + more, match.image, match)
             count, images = len(matches), len({match.image for match in matches})
-            message = f'{count} lines in {images} transcripts contain "{query}".'
+            message = tr('{count} lines in {images} transcripts contain "{query}".').format(
+                count=count, images=images, query=query
+            )
         else:
             for image in with_tags[:MAX_RESULTS]:
                 add_row(str(image.relative_to(self.root)), image, header=True)
                 add_row(", ".join(tagged[image]), image)
             count = len(with_tags)
-            message = f"{count} images."
+            message = tr("{count} images.").format(count=count)
         if wanted:
-            message += " Tags: " + ", ".join(self.filter_tags) + "."
+            message += " " + tr("Tags:") + " " + ", ".join(self.filter_tags) + "."
         if count > MAX_RESULTS:
-            message += f" The list shows the first {MAX_RESULTS}."
+            message += " " + tr("The list shows the first {count}.").format(count=MAX_RESULTS)
         self.stack.setCurrentWidget(self.results)
         self.statusBar().showMessage(message)
 
@@ -531,7 +557,7 @@ class MainWindow(QMainWindow):
         try:
             set_image_tags(self.image_path, tags)
         except OSError as error:
-            QMessageBox.critical(self, APP_NAME, f"Cannot write the tags.\n{error}")
+            QMessageBox.critical(self, APP_NAME, tr("Cannot write the tags.") + f"\n{error}")
         self._show_tags()
         if self.filter_tags:
             self.search()
@@ -540,7 +566,7 @@ class MainWindow(QMainWindow):
         self.tags_menu.clear()
         available = available_tags(all_tags(self.root)) if self.root else []
         if not available:
-            self.tags_menu.addAction("No image has a tag").setEnabled(False)
+            self.tags_menu.addAction(tr("No image has a tag")).setEnabled(False)
             return
         for tag in available:
             action = self.tags_menu.addAction(tag)
@@ -548,7 +574,7 @@ class MainWindow(QMainWindow):
             action.setChecked(tag in self.filter_tags)
             action.toggled.connect(lambda checked, t=tag: self.toggle_filter_tag(t, checked))
         self.tags_menu.addSeparator()
-        self.tags_menu.addAction("Clear the tag filter", lambda: self.set_filter_tags([]))
+        self.tags_menu.addAction(tr("Clear the tag filter"), lambda: self.set_filter_tags([]))
 
     def toggle_filter_tag(self, tag: str, checked: bool) -> None:
         tags = [t for t in self.filter_tags if t != tag]
@@ -556,7 +582,7 @@ class MainWindow(QMainWindow):
 
     def set_filter_tags(self, tags: list[str]) -> None:
         self.filter_tags = list(tags)
-        self.tags_button.setText(f"Tags ({len(tags)})" if tags else "Tags")
+        self.tags_button.setText(f"{tr('Tags')} ({len(tags)})" if tags else tr("Tags"))
         self.search()
 
     # ----- adjustments -------------------------------------------------------
@@ -571,20 +597,25 @@ class MainWindow(QMainWindow):
             self.view.set_adjustments(before)
 
     def brightness_contrast(self) -> None:
-        self._adjust("Brightness/Contrast", {"brightness": "Brightness", "contrast": "Contrast"})
+        self._adjust(tr("Brightness/Contrast"), {"brightness": tr("Brightness"), "contrast": tr("Contrast")})
 
     def color_balance(self) -> None:
-        self._adjust("Color Balance", {"red": "Red", "green": "Green", "blue": "Blue"})
+        self._adjust(tr("Color Balance"), {"red": tr("Red"), "green": tr("Green"), "blue": tr("Blue")})
 
     # ----- help --------------------------------------------------------------
 
     def about(self) -> None:
         QMessageBox.about(
             self,
-            f"About {APP_NAME}",
-            f"<b>{APP_NAME}</b> {version(APP_NAME)}"
-            "<p>A tool to transcribe scanned documents.</p>"
-            "<p>A Python and Qt port of Scriptoria, copyright 2010 João Marcelo S. Vaz.</p>"
-            "<p>This program is free software under the GNU General Public License, version 3 or later. "
-            "It comes with no warranty.</p>",
+            tr("About {name}").format(name=APP_NAME),
+            f"<b>{APP_NAME}</b> {version(APP_NAME)}<p>"
+            + tr("A tool to transcribe scanned documents.")
+            + "</p><p>"
+            + tr("A Python and Qt port of Scriptoria, copyright 2010 João Marcelo S. Vaz.")
+            + "</p><p>"
+            + tr(
+                "This program is free software under the GNU General Public License, version 3 or later. "
+                "It comes with no warranty."
+            )
+            + "</p>",
         )
