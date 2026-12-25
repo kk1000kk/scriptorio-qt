@@ -1,5 +1,6 @@
 """Main window: menus, actions, navigation and the save rules."""
 
+import hashlib
 import json
 import time
 
@@ -7,7 +8,7 @@ from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QLocale, QSettings, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QDir, QLocale, QSettings, QStandardPaths, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QImageReader, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QFileSystemModel,
     QFontDialog,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -108,15 +110,14 @@ class TagsWorker(QThread):
         self.tagged = all_tags(self.root, self.isInterruptionRequested)
 
 
-class SearchWorker(QThread):
-    """Searches the transcripts in a thread, so that the window stays active."""
+class IndexWorker(QThread):
+    """Makes the transcript index agree with the disk, one time for each root directory."""
 
     progress = Signal(int)  # transcripts examined
 
-    def __init__(self, index: TranscriptIndex, root: Path, query: str, parent=None):
+    def __init__(self, index: TranscriptIndex, parent=None):
         super().__init__(parent)
-        self.index, self.root, self.query = index, root, query
-        self.matches = None  # stays None if the search is cancelled
+        self.index = index
         self._last_report = 0.0
 
     def _report(self, count: int) -> None:
@@ -126,11 +127,24 @@ class SearchWorker(QThread):
             self.progress.emit(count)
 
     def run(self) -> None:
-        self.matches = self.index.search(self.root, self.query, self.isInterruptionRequested, self._report)
+        self.index.load()  # the text of the last session: searches work immediately
+        self.index.refresh(self.isInterruptionRequested, self._report)
+
+
+class SearchWorker(QThread):
+    """Searches the transcript index in a thread. The search reads no file."""
+
+    def __init__(self, index: TranscriptIndex, query: str, parent=None):
+        super().__init__(parent)
+        self.index, self.query = index, query
+        self.matches = None  # stays None if the search is cancelled
+
+    def run(self) -> None:
+        self.matches = self.index.search(self.query, self.isInterruptionRequested)
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, settings: QSettings | None = None):
+    def __init__(self, settings: QSettings | None = None, cache_dir: Path | None = None):
         super().__init__()
         self.image_path: Path | None = None
         self.images: list[Path] = []
@@ -147,7 +161,14 @@ class MainWindow(QMainWindow):
         self._tagged: dict[Path, list[str]] = {}
         self._tag_edits: dict[Path, list[str]] = {}  # changes made while the thread reads
         self._tags_worker: TagsWorker | None = None
-        self._index = TranscriptIndex()
+        # The text of the transcripts below the root directory, for the search.
+        self._cache_dir = cache_dir or Path(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
+        )
+        self._index: TranscriptIndex | None = None
+        self._index_worker: IndexWorker | None = None
+        self._index_label = QLabel()
+        self.statusBar().addPermanentWidget(self._index_label)
         self._search_worker: SearchWorker | None = None
         self.text_panel = QWidget()
         self.text_panel.setEnabled(False)
@@ -423,7 +444,9 @@ class MainWindow(QMainWindow):
         self.dock.setWindowTitle(f"{tr('Explorer')} - {directory.name}")
         self.settings.setValue("root", str(directory))
         self._stop_workers()
-        self._index = TranscriptIndex()
+        name = hashlib.sha256(str(directory).encode("utf-8")).hexdigest()[:16]
+        self._index = TranscriptIndex(directory, self._cache_dir / f"index-{name}.sqlite")
+        self._start_index()
         self._tagged, self._tag_edits = {}, {}
         self._tags_worker = TagsWorker(directory, self)
         self._tags_worker.finished.connect(lambda worker=self._tags_worker: self._tags_read(worker))
@@ -505,6 +528,8 @@ class MainWindow(QMainWindow):
                 return False
         self.editor.document().setModified(False)
         self._mark_current()
+        if self._index is not None:
+            self._index.update_file(self.image_path)  # the search sees the new text
         return True
 
     def maybe_save(self) -> bool:
@@ -585,11 +610,38 @@ class MainWindow(QMainWindow):
         if self.image_path is not None:
             self.open_image(self.image_path)  # its transcript is possibly new
         self.tree.viewport().update()
-        if self.search_edit.text().strip():
-            self.search()
+        self._start_index()  # the new transcripts. The search runs again at the end.
+
+    def _start_index(self) -> None:
+        """Read the changes of the root directory into the transcript index, in a thread."""
+        self._stop_index()
+        worker = IndexWorker(self._index, self)
+        worker.progress.connect(
+            lambda count: self._index_label.setText(tr("Reading the transcripts... {count}").format(count=count))
+        )
+        worker.finished.connect(lambda worker=worker: self._index_done(worker))
+        self._index_worker = worker
+        self._index_label.setText(tr("Reading the transcripts... {count}").format(count=0))
+        worker.start()
+
+    def _index_done(self, worker: IndexWorker) -> None:
+        if worker is self._index_worker:
+            self._index_worker = None
+            self._index_label.clear()
+            if self.search_edit.text().strip():
+                self.search()  # the result with the complete index
+        worker.deleteLater()
+
+    def _stop_index(self) -> None:
+        if self._index_worker is not None:
+            self._index_worker.requestInterruption()
+            self._index_worker.wait()
+            self._index_worker = None
+            self._index_label.clear()
 
     def _stop_workers(self) -> None:
         self._stop_search()
+        self._stop_index()
         if self._tags_worker is not None:
             self._tags_worker.requestInterruption()
             self._tags_worker.wait()
@@ -597,10 +649,13 @@ class MainWindow(QMainWindow):
 
     def wait_idle(self) -> None:
         """Wait for the background work and show its results. For the tests."""
-        for worker in (self._tags_worker, self._search_worker):
-            if worker is not None:
+        while True:
+            workers = [w for w in (self._tags_worker, self._index_worker, self._search_worker) if w is not None]
+            for worker in workers:
                 worker.wait()
-        QApplication.processEvents()
+            QApplication.processEvents()  # a result can start a new worker
+            if not workers:
+                break
 
     def closeEvent(self, event) -> None:
         if self.maybe_save():
@@ -669,13 +724,9 @@ class MainWindow(QMainWindow):
         if not query:
             self._show_results("", [])  # tags only: the answer is in memory
             return
-        worker = SearchWorker(self._index, self.root, query, self)
-        worker.progress.connect(
-            lambda count: self.statusBar().showMessage(tr("Searching... {count} transcripts").format(count=count))
-        )
+        worker = SearchWorker(self._index, query, self)
         worker.finished.connect(lambda worker=worker: self._search_done(worker))
         self._search_worker = worker
-        self.statusBar().showMessage(tr("Searching... {count} transcripts").format(count=0))
         worker.start()
 
     def _search_done(self, worker: SearchWorker) -> None:

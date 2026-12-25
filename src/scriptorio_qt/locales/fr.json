@@ -96,7 +96,7 @@
   "Search the transcripts...": "Rechercher dans les transcriptions...",
   "{count} lines in {images} transcripts contain \"{query}\".": "{count} lignes dans {images} transcriptions contiennent « {query} ».",
   "{count} images.": "{count} images.",
-  "Searching... {count} transcripts": "Recherche... {count} transcriptions",
+  "Reading the transcripts... {count}": "Lecture des transcriptions... {count}",
   "The list shows the first {count}.": "La liste affiche les {count} premiers résultats.",
 
   "Tags": "Étiquettes",

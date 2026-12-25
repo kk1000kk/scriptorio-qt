@@ -128,10 +128,14 @@ The application must stay usable with more than 100 000 files on a slow disk.
 1. A thread reads all the `tags.json` files one time when the root directory opens. Then the application keeps the available tags in memory.
 2. The tag bar is usable before this thread completes. It then proposes only the tags known at that time.
 3. A tag change that a different program makes shows only after the root directory opens again.
-4. The transcript search runs in a thread. The status bar shows the number of transcripts examined. A new search stops the search in progress.
-5. The search keeps the text of each transcript in memory, without case and accents. It reads a file again only if its size or its change time is different.
-6. The memory for this text has a limit of 300 million characters. Above the limit, the search reads the files each time.
-7. The open of an image reads its directory list, its transcript and one `tags.json` file. It does not read the directory tree.
+4. The search uses an index: the text of all the transcripts below the root directory, in memory. A search reads no file.
+5. A thread fills the index when the root directory opens. It reads each directory list one time. It reads a transcript only if the file is new, or if its size or its change time is different.
+6. The status bar shows the number of transcripts read. A search during this time gives the results known at that time, then runs again at the end.
+7. The index is also a database file in the cache directory of the user, one file for each root directory. The next session reads the text from this file, not from the transcripts.
+8. When the application saves a transcript, it updates the index immediately. After an RTF conversion, the thread reads the changes.
+9. A change that a different program makes shows in the search after the root directory opens again.
+10. The memory for the text has a limit of 300 million characters. Above the limit, the search reads the files of the transcripts that are not in memory.
+11. The open of an image reads its directory list, its transcript and one `tags.json` file. It does not read the directory tree.
 
 ## Help
 

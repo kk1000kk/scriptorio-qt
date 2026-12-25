@@ -22,7 +22,7 @@ def window(tmp_path, monkeypatch):
         image.fill(QColor(100, 100, 100))
         assert image.save(str(images / name))
     (images / "image2.md").write_text("# two\n", encoding="utf-8")
-    win = MainWindow(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
+    win = MainWindow(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat), tmp_path / "cache")
     win.images_dir = images
     yield win
     win.editor.document().setModified(False)
