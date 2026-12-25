@@ -97,6 +97,16 @@ def test_tags_are_saved_immediately_and_filter_the_panel(window):
     assert window.stack.currentWidget() is window.tree
 
 
+def test_convert_rtf_shows_new_transcript_of_open_image(window, monkeypatch):
+    (window.images_dir / "image1.rtf").write_bytes(rb"{\rtf1\ansi old text\par}")
+    window.open_path(window.images_dir / "image1.png")
+    monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "information", lambda *args, **kwargs: None)
+    window.convert_rtf()
+    assert window.editor.toPlainText() == "old text\n"
+    assert label(window, "image1.png") == "\u2713 image1.png"
+
+
 def test_open_directory_loads_first_image_and_transcript(window):
     assert window.open_path(window.images_dir)
     assert window.image_path.name == "image1.png"

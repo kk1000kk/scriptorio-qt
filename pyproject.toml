@@ -6,7 +6,10 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["PySide6-Essentials>=6.6"]
+dependencies = [
+    "PySide6-Essentials>=6.6",
+    "striprtf>=0.0.26",
+]
 
 [project.gui-scripts]
 scriptorio-qt = "scriptorio_qt.__main__:main"

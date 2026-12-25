@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QDir, QLocale, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QImageReader, QKeySequence
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QDockWidget,
     QFileDialog,
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from .adjustments import SliderDialog
+from .convert import convert_rtf_transcripts, rtf_without_transcript
 from .editor import Editor, FindDialog
 from .i18n import available_languages, tr
 from .image_view import ImageView
@@ -160,6 +162,8 @@ class MainWindow(QMainWindow):
         self.act_open = a(tr("&Open..."), self.open_dialog, std.Open, "document-open")
         self.act_open_folder = a(tr("Open &Folder..."), self.open_folder_dialog, "Ctrl+Shift+O", "folder-open")
         self.act_save = a(tr("&Save"), self.save, std.Save, "document-save")
+        self.act_convert = a(tr("&Convert RTF Transcripts..."), self.convert_rtf, None, "document-import")
+        self.act_convert.setToolTip(tr("Make a Markdown transcript for each RTF file below the root directory"))
         self.act_exit = a(tr("E&xit"), self.close, "Ctrl+Q", "application-exit")
 
         self.act_previous = a(tr("&Previous Image"), lambda: self.go(-1), "Alt+Left", "go-previous")
@@ -204,6 +208,8 @@ class MainWindow(QMainWindow):
         menu = bar.addMenu(tr("&File"))
         menu.addActions([self.act_open, self.act_open_folder, self.act_save])
         menu.addSeparator()
+        menu.addAction(self.act_convert)
+        menu.addSeparator()
         menu.addAction(self.act_exit)
 
         menu = bar.addMenu(tr("&Image"))
@@ -243,7 +249,7 @@ class MainWindow(QMainWindow):
 
         toolbar = self.addToolBar(tr("Main"))
         toolbar.setObjectName("main_toolbar")
-        toolbar.addActions([self.act_open, self.act_open_folder, self.act_save])
+        toolbar.addActions([self.act_open, self.act_open_folder, self.act_save, self.act_convert])
         toolbar.addSeparator()
         toolbar.addActions([self.act_previous, self.act_next])
         toolbar.addSeparator()
@@ -253,6 +259,7 @@ class MainWindow(QMainWindow):
 
     def _update_actions(self) -> None:
         has_image = self.image_path is not None
+        self.act_convert.setEnabled(self.root is not None)
         has_text = has_image and not self.editor.document().isEmpty()
         has_search = has_text and bool(self.find_dialog.search_text())
         for action in (
@@ -437,6 +444,39 @@ class MainWindow(QMainWindow):
         if answer == buttons.Save:
             return self.save()
         return answer == buttons.Discard
+
+    def convert_rtf(self) -> None:
+        """Make a Markdown transcript for each RTF file below the root directory that has none."""
+        if self.root is None or not self.maybe_save():
+            return
+        pending = rtf_without_transcript(self.root)
+        if not pending:
+            QMessageBox.information(self, APP_NAME, tr("No RTF file without a transcript is below the root directory."))
+            return
+        question = tr(
+            "Convert {count} RTF files below \"{root}\" to Markdown transcripts?\n"
+            "Only the text stays. The RTF files and the existing transcripts do not change."
+        ).format(count=len(pending), root=self.root)
+        buttons = QMessageBox.StandardButton
+        if QMessageBox.question(self, APP_NAME, question, buttons.Yes | buttons.No, buttons.Yes) != buttons.Yes:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            result = convert_rtf_transcripts(self.root)
+        finally:
+            QApplication.restoreOverrideCursor()
+        message = tr("{count} transcripts made.").format(count=result.converted)
+        if result.empty:
+            message += "\n" + tr("{count} RTF files have no text.").format(count=result.empty)
+        if result.failed:
+            message += "\n" + tr("{count} RTF files failed:").format(count=len(result.failed))
+            message += "".join(f"\n{path.relative_to(self.root)}" for path in result.failed[:20])
+        QMessageBox.information(self, APP_NAME, message)
+        if self.image_path is not None:
+            self.open_image(self.image_path)  # its transcript is possibly new
+        self.tree.viewport().update()
+        if self.search_edit.text().strip():
+            self.search()
 
     def closeEvent(self, event) -> None:
         if self.maybe_save():

@@ -108,6 +108,15 @@ The Pascal source is in `scriptoria-code/` for reference only.
 5. To add a language, add one catalog file. A test makes sure that each catalog is complete.
 6. The standard dialogs of Qt (file dialog, Save/Discard/Cancel) use the catalogs of Qt.
 
+## RTF conversion
+
+1. File > Convert RTF Transcripts, also a toolbar button, makes a Markdown transcript for each RTF file below the root directory.
+2. The transcript gets the text only. A blank line divides the paragraphs.
+3. An RTF file that has a `.md` file beside it is ignored. No existing file changes, and the RTF files stay.
+4. An RTF file with no text gives no transcript.
+5. The command asks about unsaved changes first, then shows the number of files and asks for confirmation.
+6. At the end, a message shows the number of transcripts and the files that failed.
+
 ## Help
 
 1. About shows the version, the license and the credit to Scriptoria.
@@ -125,6 +134,7 @@ src/scriptorio_qt/
   workdir.py       image list, natural sort, transcript path, search, no Qt
   tags.py          tags.json files, no Qt
   tag_bar.py       tags of the open image
+  convert.py       RTF to Markdown, no Qt
   i18n.py          tr() and the language selection
   locales/fr.json  French catalog
 tests/

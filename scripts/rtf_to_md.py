@@ -1,26 +1,17 @@
 """Convert each RTF transcript below a directory to a Markdown transcript.
 
-Usage: python scripts/rtf_to_md.py DIRECTORY
+Usage: uv run python scripts/rtf_to_md.py DIRECTORY
 
 Only the text stays. The RTF file stays. An existing .md file stays as it is.
-Needs pandoc.
+The application does the same with File > Convert RTF Transcripts.
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1])
-made = skipped = 0
-for rtf in sorted(root.rglob("*.rtf")):
-    md = rtf.with_suffix(".md")
-    if md.exists():
-        skipped += 1
-        continue
-    text = subprocess.run(
-        ["pandoc", "-f", "rtf", "-t", "plain", "--wrap=none", str(rtf)],
-        check=True, capture_output=True, text=True, encoding="utf-8",
-    ).stdout
-    md.write_text(text, encoding="utf-8")
-    made += 1
-print(f"{made} transcripts made, {skipped} skipped because the .md file exists")
+from scriptorio_qt.convert import convert_rtf_transcripts
+
+result = convert_rtf_transcripts(Path(sys.argv[1]))
+print(f"{result.converted} transcripts made, {result.empty} empty RTF files, {len(result.failed)} failures")
+for path in result.failed:
+    print(f"  failed: {path}")
