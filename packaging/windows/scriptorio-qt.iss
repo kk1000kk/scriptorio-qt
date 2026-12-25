@@ -28,6 +28,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\dist
 OutputBaseFilename={#MyAppName}-{#MyAppVersion}-setup
+; The icon of setup.exe. The path is relative to this script.
+SetupIconFile=scriptorio-qt.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 Compression=lzma2
 SolidCompression=yes

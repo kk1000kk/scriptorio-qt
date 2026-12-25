@@ -58,6 +58,7 @@ jobs:
           uv run --no-sync --with pyinstaller pyinstaller
           --noconfirm --clean --windowed
           --name scriptorio-qt
+          --icon packaging/windows/scriptorio-qt.ico
           --collect-data scriptorio_qt
           --copy-metadata scriptorio-qt
           packaging/windows/launcher.py
