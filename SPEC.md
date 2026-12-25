@@ -79,12 +79,25 @@ The Pascal source is in `scriptoria-code/` for reference only.
 ## Search
 
 1. A search field is above the explorer. Text > Search Transcripts (Ctrl+Shift+F) puts the cursor in it.
-2. While the field has text, a result list replaces the explorer. An empty field shows the explorer again.
+2. While the field has text, a result list replaces the explorer. An empty field with no checked tag shows the explorer again.
 3. The search reads each transcript below the root directory. It reads the files, not the unsaved text of the editor.
 4. A line is a match if it contains the text of the field. Upper case, lower case and accents make no difference.
 5. The result list shows the path of each image one time, as a bold row. Below it, each match shows the part of the line around it.
 6. A click on a result opens the image and selects the match in the editor.
 7. The status bar shows the number of lines and transcripts with a match.
+
+## Tags
+
+1. An image has zero or more tags. The user makes the tags.
+2. Each directory stores the tags of its images in one `tags.json` file: `{"image1.png": ["notaire", "1755"]}`.
+3. A directory with no tags has no `tags.json` file.
+4. A tag bar above the editor shows the tags of the open image. A click on a tag removes it.
+5. The field of the tag bar adds a tag. It proposes the available tags: all the tags in use below the root directory.
+6. If the new text and an available tag differ only in case or accents, the application uses the available tag.
+7. The application writes each tag change immediately. Tags have no save prompt and no undo.
+8. The Tags button beside the search field shows the available tags with check boxes.
+9. While tags are checked, the result list shows only the images that have all the checked tags.
+10. The tag filter and the text search work together: a result must agree with the two.
 
 ## Help
 
@@ -100,7 +113,9 @@ src/scriptoria_qt/
   image_view.py    QGraphicsView: zoom, pan
   adjustments.py   lookup tables and dialogs, no Qt widgets in the math
   editor.py        QPlainTextEdit, Markdown colors, find and replace
-  workdir.py       image list, natural sort, transcript path, no Qt
+  workdir.py       image list, natural sort, transcript path, search, no Qt
+  tags.py          tags.json files, no Qt
+  tag_bar.py       tags of the open image
 tests/
   test_adjustments.py
   test_workdir.py

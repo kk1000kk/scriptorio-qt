@@ -67,6 +67,35 @@ def test_search_result_opens_image_and_selects_match(window):
     assert window.stack.currentWidget() is window.tree
 
 
+def test_tags_are_saved_immediately_and_filter_the_panel(window):
+    window.open_path(window.images_dir.parent)
+    window.open_path(window.images_dir / "image2.png")
+    window.tag_bar.add("Notaire")
+    window.open_path(window.images_dir / "image10.png")
+    assert window.tag_bar.combo.itemText(0) == "Notaire"  # proposed for the next image
+    window.tag_bar.add("notaire")  # the available spelling wins
+    window.tag_bar.add("1755")
+    assert (window.images_dir / "tags.json").exists()
+    assert window.tag_bar.tags == ["Notaire", "1755"]
+    assert not window.editor.document().isModified()
+
+    window.set_filter_tags(["Notaire"])
+    headers = [window.results.item(i).text() for i in range(0, window.results.count(), 2)]
+    assert [os.path.basename(h) for h in headers] == ["image2.png", "image10.png"]
+    window.search_edit.setText("two")  # the text search and the tags together
+    window.search()
+    assert window.results.count() == 2
+    window.set_filter_tags(["Notaire", "1755"])
+    assert window.results.count() == 0
+    window.search_edit.clear()
+    window.search()
+    assert window.results.count() == 2
+    window.tag_bar.remove("1755")  # image10 is the open image
+    assert window.results.count() == 0
+    window.set_filter_tags([])
+    assert window.stack.currentWidget() is window.tree
+
+
 def test_open_directory_loads_first_image_and_transcript(window):
     assert window.open_path(window.images_dir)
     assert window.image_path.name == "image1.png"

@@ -24,6 +24,14 @@ _Avoid_: Initial path, archive, project
 The side panel that shows the root directory as a tree of subdirectories and images.
 _Avoid_: Side list, file browser, tree
 
+**Tag**:
+A short label that the user gives to an image, to find a group of images quickly. A tag belongs to the image, not to the transcript.
+_Avoid_: Label, keyword, category
+
+**Available tags**:
+All the tags that an image below the root directory has.
+_Avoid_: Tag list, vocabulary
+
 **Adjustment**:
 A change to how the image shows on the screen: brightness, contrast or color balance. An adjustment never changes the image file.
 _Avoid_: Enhancement, filter, edit

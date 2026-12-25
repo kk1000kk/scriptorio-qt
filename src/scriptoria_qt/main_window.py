@@ -14,13 +14,16 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFileSystemModel,
     QFontDialog,
+    QHBoxLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSplitter,
     QStackedWidget,
+    QToolButton,
     QTreeView,
     QVBoxLayout,
     QWidget,
@@ -29,7 +32,9 @@ from PySide6.QtWidgets import (
 from .adjustments import SliderDialog
 from .editor import Editor, FindDialog
 from .image_view import ImageView
-from .workdir import IMAGE_EXTENSIONS, list_images, neighbor, search_transcripts, transcript_path
+from .tag_bar import TagBar
+from .tags import all_tags, available_tags, image_tags, set_image_tags
+from .workdir import IMAGE_EXTENSIONS, fold, list_images, neighbor, search_transcripts, transcript_path
 
 APP_NAME = "scriptoria-qt"
 POSITIONS = ("left", "right", "top", "bottom")
@@ -67,10 +72,18 @@ class MainWindow(QMainWindow):
 
         self.view = ImageView()
         self.editor = Editor()
-        self.editor.setEnabled(False)
+        self.tag_bar = TagBar()
+        self.tag_bar.tags_changed.connect(self._set_tags)
+        self.filter_tags: list[str] = []
+        self.text_panel = QWidget()
+        self.text_panel.setEnabled(False)
+        text_layout = QVBoxLayout(self.text_panel)
+        text_layout.setContentsMargins(0, 0, 0, 0)
+        text_layout.addWidget(self.tag_bar)
+        text_layout.addWidget(self.editor)
         self.splitter = QSplitter()
         self.splitter.addWidget(self.view)
-        self.splitter.addWidget(self.editor)
+        self.splitter.addWidget(self.text_panel)
         self.setCentralWidget(self.splitter)
 
         self.model = ExplorerModel(self)
@@ -98,7 +111,15 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.search_edit)
+        self.tags_button = QToolButton(text="Tags", toolTip="Show only the images that have all the selected tags")
+        self.tags_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.tags_menu = QMenu(self.tags_button)
+        self.tags_menu.aboutToShow.connect(self._fill_tags_menu)
+        self.tags_button.setMenu(self.tags_menu)
+        search_row = QHBoxLayout()
+        search_row.addWidget(self.search_edit)
+        search_row.addWidget(self.tags_button)
+        layout.addLayout(search_row)
         layout.addWidget(self.stack)
         self.dock.setWidget(panel)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
@@ -298,7 +319,10 @@ class MainWindow(QMainWindow):
         self.tree.setRootIndex(self.model.setRootPath(str(directory)))
         self.dock.setWindowTitle(f"Explorer - {directory.name}")
         self.settings.setValue("root", str(directory))
+        self.filter_tags = []
+        self.tags_button.setText("Tags")
         self.search_edit.clear()
+        self.search()
 
     def open_path(self, path: Path) -> bool:
         """Open an image. A directory becomes the root, and its first image opens."""
@@ -341,13 +365,14 @@ class MainWindow(QMainWindow):
         keep_zoom = self.view.has_image()
         self.image_path = path
         self.view.set_image(image, keep_zoom=keep_zoom)
-        self.editor.setEnabled(True)
+        self.text_panel.setEnabled(True)
         self.editor.setPlainText(text)
         self.editor.document().setModified(False)
         self.setWindowModified(False)
         if self.root is None or not path.is_relative_to(self.root):
             self.set_root(path.parent)
         self.images = list_images(path.parent)
+        self._show_tags()
         last_images = self._last_images()
         last_images[str(self.root)] = str(path)
         self.settings.setValue("last_images", json.dumps(last_images))
@@ -437,45 +462,102 @@ class MainWindow(QMainWindow):
         self.search_edit.selectAll()
 
     def search(self) -> None:
-        """Show the transcript lines of the root directory that contain the query, or the explorer."""
+        """Show the explorer, or the images that agree with the search text and the selected tags."""
         self._search_timer.stop()
         query = self.search_edit.text().strip()
         self.results.clear()
-        if not query or self.root is None:
+        if self.root is None or not (query or self.filter_tags):
             self.stack.setCurrentWidget(self.tree)
             self.statusBar().clearMessage()
             return
-        matches = search_transcripts(self.root, query)
+        tagged = all_tags(self.root)
+        wanted = {fold(tag) for tag in self.filter_tags}
+        with_tags = [image for image, tags in tagged.items() if wanted <= {fold(tag) for tag in tags}]
         header_font = self.results.font()
         header_font.setBold(True)
-        previous = None
-        for match in matches[:MAX_RESULTS]:
-            if match.image != previous:  # one header row for each image, then its matches
-                previous = match.image
-                header = QListWidgetItem(str(match.image.relative_to(self.root)))
-                header.setFont(header_font)
-                header.setBackground(self.palette().alternateBase())
-                header.setData(Qt.ItemDataRole.UserRole, match)
-                self.results.addItem(header)
-            start = max(0, match.column - SNIPPET_CONTEXT)
-            end = match.column + match.length + SNIPPET_CONTEXT
-            snippet = ("..." if start else "") + match.text[start:end].strip() + ("..." if end < len(match.text) else "")
-            item = QListWidgetItem("    " + snippet)
-            item.setData(Qt.ItemDataRole.UserRole, match)
+
+        def add_row(text, image, match=None, header=False):
+            item = QListWidgetItem(text if header else "    " + text)
+            if header:
+                item.setFont(header_font)
+                item.setBackground(self.palette().alternateBase())
+            item.setData(Qt.ItemDataRole.UserRole, (image, match))
             self.results.addItem(item)
-        self.stack.setCurrentWidget(self.results)
-        transcripts = len({match.image for match in matches})
-        message = f"{len(matches)} lines in {transcripts} transcripts contain \"{query}\"."
-        if len(matches) > MAX_RESULTS:
+
+        if query:
+            matches = search_transcripts(self.root, query)
+            if wanted:
+                matches = [match for match in matches if match.image in with_tags]
+            previous = None
+            for match in matches[:MAX_RESULTS]:
+                if match.image != previous:  # one header row for each image, then its matches
+                    previous = match.image
+                    add_row(str(match.image.relative_to(self.root)), match.image, match, header=True)
+                start = max(0, match.column - SNIPPET_CONTEXT)
+                end = match.column + match.length + SNIPPET_CONTEXT
+                more = "..." if end < len(match.text) else ""
+                add_row(("..." if start else "") + match.text[start:end].strip() + more, match.image, match)
+            count, images = len(matches), len({match.image for match in matches})
+            message = f'{count} lines in {images} transcripts contain "{query}".'
+        else:
+            for image in with_tags[:MAX_RESULTS]:
+                add_row(str(image.relative_to(self.root)), image, header=True)
+                add_row(", ".join(tagged[image]), image)
+            count = len(with_tags)
+            message = f"{count} images."
+        if wanted:
+            message += " Tags: " + ", ".join(self.filter_tags) + "."
+        if count > MAX_RESULTS:
             message += f" The list shows the first {MAX_RESULTS}."
+        self.stack.setCurrentWidget(self.results)
         self.statusBar().showMessage(message)
 
     def _open_result(self, item) -> None:
-        match = item.data(Qt.ItemDataRole.UserRole)
-        if match.image != self.image_path and not self.open_image(match.image):
+        image, match = item.data(Qt.ItemDataRole.UserRole)
+        if image != self.image_path and not self.open_image(image):
             return
-        self.editor.select_range(match.line, match.column, match.length)
+        if match is not None:
+            self.editor.select_range(match.line, match.column, match.length)
         self.editor.setFocus()
+
+    # ----- tags --------------------------------------------------------------
+
+    def _show_tags(self) -> None:
+        available = available_tags(all_tags(self.root))
+        self.tag_bar.set_tags(image_tags(self.image_path), available)
+
+    def _set_tags(self, tags: list[str]) -> None:
+        """Write the tags of the open image immediately."""
+        try:
+            set_image_tags(self.image_path, tags)
+        except OSError as error:
+            QMessageBox.critical(self, APP_NAME, f"Cannot write the tags.\n{error}")
+        self._show_tags()
+        if self.filter_tags:
+            self.search()
+
+    def _fill_tags_menu(self) -> None:
+        self.tags_menu.clear()
+        available = available_tags(all_tags(self.root)) if self.root else []
+        if not available:
+            self.tags_menu.addAction("No image has a tag").setEnabled(False)
+            return
+        for tag in available:
+            action = self.tags_menu.addAction(tag)
+            action.setCheckable(True)
+            action.setChecked(tag in self.filter_tags)
+            action.toggled.connect(lambda checked, t=tag: self.toggle_filter_tag(t, checked))
+        self.tags_menu.addSeparator()
+        self.tags_menu.addAction("Clear the tag filter", lambda: self.set_filter_tags([]))
+
+    def toggle_filter_tag(self, tag: str, checked: bool) -> None:
+        tags = [t for t in self.filter_tags if t != tag]
+        self.set_filter_tags(tags + [tag] if checked else tags)
+
+    def set_filter_tags(self, tags: list[str]) -> None:
+        self.filter_tags = list(tags)
+        self.tags_button.setText(f"Tags ({len(tags)})" if tags else "Tags")
+        self.search()
 
     # ----- adjustments -------------------------------------------------------
 
