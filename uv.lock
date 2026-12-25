@@ -79,7 +79,7 @@ wheels = [
 ]
 
 [[package]]
-name = "scriptoria-qt"
+name = "scriptorio-qt"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

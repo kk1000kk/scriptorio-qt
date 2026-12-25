@@ -1,6 +1,6 @@
 import json
 
-from scriptoria_qt.tags import all_tags, available_tags, canonical_tag, image_tags, read_tags, set_image_tags
+from scriptorio_qt.tags import all_tags, available_tags, canonical_tag, image_tags, read_tags, set_image_tags
 
 
 def test_set_and_read_tags(tmp_path):

@@ -1,5 +1,5 @@
 [project]
-name = "scriptoria-qt"
+name = "scriptorio-qt"
 version = "0.1.0"
 description = "Transcribe scanned documents: an image viewer beside a Markdown editor"
 readme = "README.md"
@@ -9,7 +9,7 @@ requires-python = ">=3.12"
 dependencies = ["PySide6-Essentials>=6.6"]
 
 [project.gui-scripts]
-scriptoria-qt = "scriptoria_qt.__main__:main"
+scriptorio-qt = "scriptorio_qt.__main__:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -19,4 +19,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/scriptoria_qt"]
+packages = ["src/scriptorio_qt"]

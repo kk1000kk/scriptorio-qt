@@ -1,6 +1,6 @@
-# scriptoria-qt specification
+# scriptorio-qt specification
 
-scriptoria-qt is a Python and Qt port of Scriptoria, a Pascal program by João Marcelo S. Vaz (GPLv3, 2010 to 2013).
+scriptorio-qt is a Python and Qt port of Scriptoria, a Pascal program by João Marcelo S. Vaz (GPLv3, 2010 to 2013).
 The Pascal source is in `scriptoria-code/` for reference only.
 `GLOSSARY.md` defines the terms.
 
@@ -10,9 +10,9 @@ The Pascal source is in `scriptoria-code/` for reference only.
 |-------------------|--------------------------------------------------------------------------------------------------------|
 | Language          | Python 3.12 or later                                                                                   |
 | Qt binding        | PySide6                                                                                                |
-| Install           | `uv tool install .` gives the `scriptoria-qt` command. `uv run scriptoria-qt` runs it from the source. |
+| Install           | `uv tool install .` gives the `scriptorio-qt` command. `uv run scriptorio-qt` runs it from the source. |
 | License           | GPLv3, with a credit to Scriptoria                                                                     |
-| Name              | `scriptoria-qt`, temporary                                                                             |
+| Name              | `scriptorio-qt`, temporary                                                                             |
 | Project file      | None. The working directory is the document.                                                           |
 | Transcript format | Markdown, UTF-8, one file for each image                                                               |
 
@@ -104,7 +104,7 @@ The Pascal source is in `scriptoria-code/` for reference only.
 1. The interface is in English or French.
 2. The default is the language of the system. English shows if the system language has no catalog.
 3. Options > Language selects System language, English or Français. The change applies at the next start.
-4. A catalog is a JSON file, `src/scriptoria_qt/locales/<code>.json`: English text to translated text.
+4. A catalog is a JSON file, `src/scriptorio_qt/locales/<code>.json`: English text to translated text.
 5. To add a language, add one catalog file. A test makes sure that each catalog is complete.
 6. The standard dialogs of Qt (file dialog, Save/Discard/Cancel) use the catalogs of Qt.
 
@@ -116,7 +116,7 @@ The Pascal source is in `scriptoria-code/` for reference only.
 
 ```
 pyproject.toml
-src/scriptoria_qt/
+src/scriptorio_qt/
   __main__.py      entry point
   main_window.py   window, menus, actions, settings
   image_view.py    QGraphicsView: zoom, pan

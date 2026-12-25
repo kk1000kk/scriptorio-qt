@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from scriptoria_qt import i18n
+from scriptorio_qt import i18n
 
 PACKAGE = Path(i18n.__file__).parent
 

@@ -1,4 +1,4 @@
-# scriptoria-qt
+# scriptorio-qt
 
 A desktop tool to transcribe scanned documents. It shows an image and the editor for its text in one window.
 

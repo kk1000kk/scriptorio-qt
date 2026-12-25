@@ -37,7 +37,7 @@ from .tag_bar import TagBar
 from .tags import all_tags, available_tags, image_tags, set_image_tags
 from .workdir import IMAGE_EXTENSIONS, fold, list_images, neighbor, search_transcripts, transcript_path
 
-APP_NAME = "scriptoria-qt"
+APP_NAME = "scriptorio-qt"
 POSITIONS = ("left", "right", "top", "bottom")
 TRANSCRIPT_MARK = "\u2713 "
 MAX_RESULTS = 2000

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from scriptoria_qt.workdir import list_images, neighbor, search_transcripts, transcript_path
+from scriptorio_qt.workdir import list_images, neighbor, search_transcripts, transcript_path
 
 
 def test_transcript_path():

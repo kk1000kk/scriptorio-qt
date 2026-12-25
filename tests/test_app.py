@@ -7,8 +7,8 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from scriptoria_qt.adjustments import Adjustments, apply_to_image
-from scriptoria_qt.main_window import MainWindow
+from scriptorio_qt.adjustments import Adjustments, apply_to_image
+from scriptorio_qt.main_window import MainWindow
 
 
 @pytest.fixture

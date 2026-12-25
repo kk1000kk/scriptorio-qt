@@ -1,4 +1,4 @@
-from scriptoria_qt.adjustments import Adjustments, brightness_contrast_table, lookup_tables
+from scriptorio_qt.adjustments import Adjustments, brightness_contrast_table, lookup_tables
 
 
 def test_identity():

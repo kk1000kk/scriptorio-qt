@@ -1,4 +1,4 @@
-"""Entry point: scriptoria-qt [IMAGE | DIRECTORY]"""
+"""Entry point: scriptorio-qt [IMAGE | DIRECTORY]"""
 
 import sys
 from pathlib import Path
