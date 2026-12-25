@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=scriptorio-qt
+GenericName=Transcription tool
+GenericName[fr]=Outil de transcription
+Comment=Transcribe scanned documents
+Comment[fr]=Transcrire des documents numérisés
+Exec=scriptorio-qt %f
+Icon=scriptorio-qt
+Terminal=false
+Categories=Office;

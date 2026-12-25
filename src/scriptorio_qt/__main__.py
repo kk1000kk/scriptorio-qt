@@ -1,9 +1,11 @@
 """Entry point: scriptorio-qt [IMAGE | DIRECTORY]"""
 
 import sys
+from importlib.resources import files
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from .i18n import set_language
@@ -13,6 +15,8 @@ from .main_window import APP_NAME, MainWindow
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setDesktopFileName(APP_NAME)  # links the window to scriptorio-qt.desktop
+    app.setWindowIcon(QIcon(str(files(__package__).joinpath("icon.png"))))
     set_language(QSettings(APP_NAME, APP_NAME).value("language", ""), app)
     window = MainWindow()
     window.show()
