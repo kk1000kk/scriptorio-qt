@@ -4,18 +4,18 @@ from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QDir, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QImageReader, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
     QDockWidget,
     QFileDialog,
+    QFileSystemModel,
     QFontDialog,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QSplitter,
+    QTreeView,
 )
 
 from .adjustments import SliderDialog
@@ -26,17 +26,34 @@ from .workdir import IMAGE_EXTENSIONS, list_images, neighbor, transcript_path
 APP_NAME = "scriptoria-qt"
 POSITIONS = ("left", "right", "top", "bottom")
 TRANSCRIPT_MARK = "\u2713 "
-NO_MARK = "    "
+
+
+class ExplorerModel(QFileSystemModel):
+    """Directories and images. The name of an image with a transcript has a mark."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFilter(QDir.Filter.AllDirs | QDir.Filter.Files | QDir.Filter.NoDotAndDotDot)
+        self.setNameFilters([f"*{ext}" for ext in IMAGE_EXTENSIONS])
+        self.setNameFilterDisables(False)
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        value = super().data(index, role)
+        if role == Qt.ItemDataRole.DisplayRole and index.column() == 0 and not self.isDir(index):
+            if transcript_path(Path(self.filePath(index))).exists():
+                return TRANSCRIPT_MARK + value
+        return value
 
 QImageReader.setAllocationLimit(0)  # A scan can be larger than the default limit of Qt.
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, settings: QSettings | None = None):
         super().__init__()
         self.image_path: Path | None = None
         self.images: list[Path] = []
-        self.settings = QSettings(APP_NAME, APP_NAME)
+        self.root: Path | None = None
+        self.settings = settings or QSettings(APP_NAME, APP_NAME)
 
         self.view = ImageView()
         self.editor = Editor()
@@ -46,11 +63,16 @@ class MainWindow(QMainWindow):
         self.splitter.addWidget(self.editor)
         self.setCentralWidget(self.splitter)
 
-        self.image_list = QListWidget()
-        self.image_list.currentItemChanged.connect(self._list_item_changed)
-        self.dock = QDockWidget("Images")
+        self.model = ExplorerModel(self)
+        self.tree = QTreeView()
+        self.tree.setModel(self.model)
+        self.tree.setHeaderHidden(True)
+        for column in range(1, self.model.columnCount()):
+            self.tree.hideColumn(column)
+        self.tree.selectionModel().currentChanged.connect(self._tree_current_changed)
+        self.dock = QDockWidget("Explorer")
         self.dock.setObjectName("images_dock")
-        self.dock.setWidget(self.image_list)
+        self.dock.setWidget(self.tree)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
 
         self.find_dialog = FindDialog(self.editor, self)
@@ -84,6 +106,7 @@ class MainWindow(QMainWindow):
         std = QKeySequence.StandardKey
         a = self._action
         self.act_open = a("&Open...", self.open_dialog, std.Open, "document-open")
+        self.act_open_folder = a("Open &Folder...", self.open_folder_dialog, "Ctrl+Shift+O", "folder-open")
         self.act_save = a("&Save", self.save, std.Save, "document-save")
         self.act_exit = a("E&xit", self.close, "Ctrl+Q", "application-exit")
 
@@ -125,7 +148,7 @@ class MainWindow(QMainWindow):
     def _make_menus(self) -> None:
         bar = self.menuBar()
         menu = bar.addMenu("&File")
-        menu.addActions([self.act_open, self.act_save])
+        menu.addActions([self.act_open, self.act_open_folder, self.act_save])
         menu.addSeparator()
         menu.addAction(self.act_exit)
 
@@ -153,7 +176,7 @@ class MainWindow(QMainWindow):
 
         toolbar = self.addToolBar("Main")
         toolbar.setObjectName("main_toolbar")
-        toolbar.addActions([self.act_open, self.act_save])
+        toolbar.addActions([self.act_open, self.act_open_folder, self.act_save])
         toolbar.addSeparator()
         toolbar.addActions([self.act_previous, self.act_next])
         toolbar.addSeparator()
@@ -226,21 +249,32 @@ class MainWindow(QMainWindow):
 
     def open_dialog(self) -> None:
         patterns = " ".join(f"*{ext}" for ext in IMAGE_EXTENSIONS)
-        start = str(self.image_path.parent) if self.image_path else self.settings.value("last_dir", "")
+        start = str(self.image_path.parent) if self.image_path else str(self.root or "")
         name, _ = QFileDialog.getOpenFileName(self, "Open Image", start, f"Images ({patterns});;All files (*)")
         if name:
             self.open_path(Path(name))
 
+    def open_folder_dialog(self) -> None:
+        start = str(self.root) if self.root else self.settings.value("root", "")
+        name = QFileDialog.getExistingDirectory(self, "Open Folder", start)
+        if name:
+            self.open_path(Path(name))
+
+    def set_root(self, directory: Path) -> None:
+        """Make the directory the top of the explorer."""
+        self.root = directory
+        self.tree.setRootIndex(self.model.setRootPath(str(directory)))
+        self.dock.setWindowTitle(f"Explorer - {directory.name}")
+        self.settings.setValue("root", str(directory))
+
     def open_path(self, path: Path) -> bool:
-        """Open an image, or the first image of a directory."""
+        """Open an image. A directory becomes the root, and its first image opens."""
         path = Path(path).absolute()
-        if path.is_dir():
-            images = list_images(path)
-            if not images:
-                QMessageBox.warning(self, APP_NAME, f'The directory "{path}" contains no image.')
-                return False
-            path = images[0]
-        return self.open_image(path)
+        if not path.is_dir():
+            return self.open_image(path)
+        self.set_root(path)
+        images = list_images(path)
+        return self.open_image(images[0]) if images else True
 
     def open_image(self, path: Path) -> bool:
         """Open an image and its transcript. Return False if the current image stays."""
@@ -268,8 +302,10 @@ class MainWindow(QMainWindow):
         self.editor.setPlainText(text)
         self.editor.document().setModified(False)
         self.setWindowModified(False)
-        self.settings.setValue("last_dir", str(path.parent))
-        self._fill_list()
+        if self.root is None or not path.is_relative_to(self.root):
+            self.set_root(path.parent)
+        self.images = list_images(path.parent)
+        self._select_current()
         self._update_title()
         self._update_actions()
         self.editor.setFocus()
@@ -323,35 +359,29 @@ class MainWindow(QMainWindow):
         if target is not None:
             self.open_image(target)
 
-    def _fill_list(self) -> None:
-        self.images = list_images(self.image_path.parent)
-        if self.image_path not in self.images:  # for example, an extension that is not in the list
-            self.images.append(self.image_path)
-        self.image_list.blockSignals(True)
-        self.image_list.clear()
-        for image in self.images:
-            mark = TRANSCRIPT_MARK if transcript_path(image).exists() else NO_MARK
-            item = QListWidgetItem(mark + image.name)
-            item.setData(Qt.ItemDataRole.UserRole, image)
-            self.image_list.addItem(item)
-        self.image_list.blockSignals(False)
-        self._select_current()
-
     def _select_current(self) -> None:
-        if self.image_path in self.images:
-            self.image_list.blockSignals(True)
-            self.image_list.setCurrentRow(self.images.index(self.image_path))
-            self.image_list.blockSignals(False)
+        """Show the open image as the current item of the explorer."""
+        if self.image_path is None:
+            return
+        index = self.model.index(str(self.image_path))
+        selection = self.tree.selectionModel()
+        selection.blockSignals(True)
+        self.tree.setCurrentIndex(index)
+        selection.blockSignals(False)
+        self.tree.scrollTo(index)
+        self.tree.viewport().update()
 
     def _mark_current(self) -> None:
-        if self.image_path in self.images:
-            item = self.image_list.item(self.images.index(self.image_path))
-            mark = TRANSCRIPT_MARK if transcript_path(self.image_path).exists() else NO_MARK
-            item.setText(mark + self.image_path.name)
+        index = self.model.index(str(self.image_path))
+        self.model.dataChanged.emit(index, index)
 
-    def _list_item_changed(self, item, _previous) -> None:
-        if item is not None:
-            self.open_image(item.data(Qt.ItemDataRole.UserRole))
+    def _tree_current_changed(self, index, _previous) -> None:
+        path = Path(self.model.filePath(index))
+        if self.model.isDir(index) or path == self.image_path:
+            return
+        if not self.open_image(path):
+            # The view can finish its own selection after this signal.
+            QTimer.singleShot(0, self._select_current)
 
     # ----- adjustments -------------------------------------------------------
 

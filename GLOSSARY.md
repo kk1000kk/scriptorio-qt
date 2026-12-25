@@ -16,6 +16,14 @@ _Avoid_: Transcription, text file, document
 The directory of the open image. Its images are the set that the navigation commands move through.
 _Avoid_: Project, folder, document
 
+**Root directory**:
+The top directory that the explorer shows. The working directory is the root directory or one of its subdirectories.
+_Avoid_: Initial path, archive, project
+
+**Explorer**:
+The side panel that shows the root directory as a tree of subdirectories and images.
+_Avoid_: Side list, file browser, tree
+
 **Adjustment**:
 A change to how the image shows on the screen: brightness, contrast or color balance. An adjustment never changes the image file.
 _Avoid_: Enhancement, filter, edit

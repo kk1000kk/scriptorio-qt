@@ -14,8 +14,6 @@ from scriptoria_qt.main_window import MainWindow
 @pytest.fixture
 def window(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
-    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
-    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path / "settings"))
     images = tmp_path / "images"
     images.mkdir()
     for name in ("image1.png", "image2.png", "image10.png"):
@@ -23,7 +21,7 @@ def window(tmp_path, monkeypatch):
         image.fill(QColor(100, 100, 100))
         assert image.save(str(images / name))
     (images / "image2.md").write_text("# two\n", encoding="utf-8")
-    win = MainWindow()
+    win = MainWindow(QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat))
     win.images_dir = images
     yield win
     win.editor.document().setModified(False)
@@ -31,13 +29,26 @@ def window(tmp_path, monkeypatch):
     app.processEvents()
 
 
+def label(window, name):
+    return window.model.data(window.model.index(str(window.images_dir / name)))
+
+
+def test_image_in_subdirectory_keeps_root(window):
+    window.open_path(window.images_dir.parent)  # no image at this level
+    assert window.image_path is None
+    assert window.open_path(window.images_dir / "image10.png")
+    assert window.root == window.images_dir.parent
+    assert [p.name for p in window.images] == ["image1.png", "image2.png", "image10.png"]
+
+
 def test_open_directory_loads_first_image_and_transcript(window):
     assert window.open_path(window.images_dir)
     assert window.image_path.name == "image1.png"
     assert window.editor.toPlainText() == ""
-    assert [window.image_list.item(i).text().strip() for i in range(3)] == [
-        "image1.png", "\u2713 image2.png", "image10.png",
-    ]
+    assert window.root == window.images_dir
+    assert [p.name for p in window.images] == ["image1.png", "image2.png", "image10.png"]
+    assert label(window, "image1.png") == "image1.png"
+    assert label(window, "image2.png") == "\u2713 image2.png"
     window.go(1)
     assert window.image_path.name == "image2.png"
     assert window.editor.toPlainText() == "# two\n"
@@ -52,7 +63,7 @@ def test_save_writes_beside_image_and_empty_makes_no_file(window):
     assert window.isWindowModified()
     assert window.save()
     assert (window.images_dir / "image1.md").read_text(encoding="utf-8") == "hello"
-    assert window.image_list.item(0).text().startswith("\u2713")
+    assert label(window, "image1.png") == "\u2713 image1.png"
 
 
 @pytest.mark.parametrize(
@@ -67,9 +78,11 @@ def test_unsaved_changes_prompt(window, monkeypatch, answer, image, saved):
     window.open_path(window.images_dir / "image1.png")
     window.editor.insertPlainText("draft")
     monkeypatch.setattr(QMessageBox, "question", lambda *args, **kwargs: answer)
-    window.image_list.setCurrentRow(1)  # a click on image2 in the side list
+    index = window.model.index(str(window.images_dir / "image2.png"))
+    window.tree.setCurrentIndex(index)  # a click on image2 in the explorer
+    QApplication.processEvents()
     assert window.image_path.name == image
-    assert window.image_list.currentRow() == window.images.index(window.image_path)
+    assert window.model.filePath(window.tree.currentIndex()) == str(window.image_path)
     assert (window.images_dir / "image1.md").exists() == saved
 
 

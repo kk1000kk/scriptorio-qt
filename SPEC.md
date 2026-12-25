@@ -20,13 +20,13 @@ The Pascal source is in `scriptoria-code/` for reference only.
 
 1. The window has a splitter with the image view on one side and the editor on the other side.
 2. The Options menu puts the image at the top, left, bottom or right.
-3. A side list shows the images of the working directory.
+3. An explorer panel shows the root directory. Refer to Navigation.
 4. The application keeps the image position, the font and the window size between sessions (`QSettings`).
 
 ## Image
 
 1. File > Open shows a file dialog for one image. Its directory becomes the working directory.
-2. The application accepts a path as a command argument. A directory path opens its first image.
+2. The application accepts an image path or a directory path as a command argument.
 3. The supported formats are those that Qt reads: PNG, JPEG, TIFF, BMP, GIF, WebP.
 4. Zoom In and Zoom Out are menu commands and toolbar buttons.
 5. Ctrl + mouse wheel changes the zoom around the pointer.
@@ -66,11 +66,15 @@ The Pascal source is in `scriptoria-code/` for reference only.
 
 ## Navigation
 
-1. Previous Image and Next Image are menu commands, toolbar buttons and keyboard shortcuts (Alt+Left, Alt+Right).
-2. A click on an image in the side list opens it.
-3. The order is a natural sort of the file names: `image2` is before `image10`.
-4. The side list marks each image that has a transcript.
-5. Each change of image follows the unsaved-changes rule of the Transcript section.
+1. The side panel is an explorer: a tree of the root directory with its subdirectories and their images.
+2. File > Open Folder, or a directory path as the command argument, sets the root directory. Its first image opens, if it has one.
+3. If an image opens from outside the root directory, its directory becomes the root directory.
+4. The application starts with the root directory of the last session.
+5. A click on an image in the explorer opens it.
+6. The explorer marks each image that has a transcript.
+7. Previous Image and Next Image are menu commands, toolbar buttons and keyboard shortcuts (Alt+Left, Alt+Right). They move through the working directory only.
+8. The order is a natural sort of the file names: `image2` is before `image10`.
+9. Each change of image follows the unsaved-changes rule of the Transcript section.
 
 ## Help
 
