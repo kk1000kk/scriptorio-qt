@@ -1,0 +1,86 @@
+# Makes the Windows installer (setup.exe).
+# - Run it by hand: Actions > Windows installer > Run workflow. The installer is an artifact of the run.
+# - Push a tag such as v0.1.0: the workflow also makes a GitHub release with the installer.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # to make the release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the application
+        # --no-editable puts the package in the environment, where PyInstaller finds its data files.
+        run: uv sync --locked --no-editable
+
+      - name: Run the tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: uv run --no-sync pytest -q
+
+      - name: Read the version
+        id: version
+        run: |
+          $version = uv version --short
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "The tag $env:GITHUB_REF_NAME does not agree with the version $version of pyproject.toml."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Make the application directory (PyInstaller)
+        # --windowed: no console window.
+        # --collect-data: the translation catalogs (locales/*.json).
+        # --copy-metadata: the About dialog reads the version from the package metadata.
+        run: >
+          uv run --no-sync --with pyinstaller pyinstaller
+          --noconfirm --clean --windowed
+          --name scriptorio-qt
+          --collect-data scriptorio_qt
+          --copy-metadata scriptorio-qt
+          packaging/windows/launcher.py
+
+      - name: Check that the application starts
+        run: |
+          $process = Start-Process dist/scriptorio-qt/scriptorio-qt.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($process.HasExited) { throw "The application stopped with exit code $($process.ExitCode)." }
+          Stop-Process -Id $process.Id -Force
+
+      - name: Make the installer (Inno Setup)
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          }
+          & $iscc.FullName "/DMyAppVersion=${{ steps.version.outputs.version }}" packaging/windows/scriptorio-qt.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed." }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scriptorio-qt-${{ steps.version.outputs.version }}-setup
+          path: dist/scriptorio-qt-*-setup.exe
+          if-no-files-found: error
+
+      - name: Make the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create $env:GITHUB_REF_NAME
+          (Get-ChildItem dist/scriptorio-qt-*-setup.exe).FullName
+          --title "scriptorio-qt ${{ steps.version.outputs.version }}"
+          --generate-notes
