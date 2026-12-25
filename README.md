@@ -7,15 +7,15 @@ The transcript of `images/page1.png` is `images/page1.md`.
 ## Install
 
 Get the files from the [releases page](https://github.com/kk1000kk/scriptorio-qt/releases).
-In the commands, replace `0.5.0` with the version that you want.
+In the commands, replace `0.5.1` with the version that you want.
 
 | System | File | How |
 | --- | --- | --- |
-| Windows | `scriptorio-qt-0.5.0-setup.exe` | Run the installer. |
-| Linux, all distributions | `scriptorio-qt-0.5.0-x86_64.AppImage` | `chmod +x scriptorio-qt-0.5.0-x86_64.AppImage`, then run the file. |
-| Debian, Ubuntu, Mint | `scriptorio-qt_0.5.0_amd64.deb` | `sudo apt install ./scriptorio-qt_0.5.0_amd64.deb` |
-| Linux, no installation | `scriptorio-qt-0.5.0-linux-x86_64.tar.gz` | Extract the archive, then run `scriptorio-qt` in its directory. |
-| All systems, with [uv](https://docs.astral.sh/uv/) | none | `uv tool install git+https://github.com/kk1000kk/scriptorio-qt@v0.5.0` |
+| Windows | `scriptorio-qt-0.5.1-setup.exe` | Run the installer. |
+| Linux, all distributions | `scriptorio-qt-0.5.1-x86_64.AppImage` | `chmod +x scriptorio-qt-0.5.1-x86_64.AppImage`, then run the file. |
+| Debian, Ubuntu, Mint | `scriptorio-qt_0.5.1_amd64.deb` | `sudo apt install ./scriptorio-qt_0.5.1_amd64.deb` |
+| Linux, no installation | `scriptorio-qt-0.5.1-linux-x86_64.tar.gz` | Extract the archive, then run `scriptorio-qt` in its directory. |
+| All systems, with [uv](https://docs.astral.sh/uv/) | none | `uv tool install git+https://github.com/kk1000kk/scriptorio-qt@v0.5.1` |
 
 The Linux packages need a 64-bit Intel or AMD processor and glibc 2.34 or later: Ubuntu 22.04, Debian 12, Fedora 35, or later.
 The Windows installer and the Linux packages contain Python and Qt.
@@ -39,7 +39,7 @@ The workflow `.github/workflows/release.yml` makes all the packages on GitHub.
 
 1. Set `version` in `pyproject.toml`, then run `uv lock`.
 2. Commit the two files, then run `git push`.
-3. Push a tag with the same version: `git tag v0.5.0 && git push origin v0.5.0`.
+3. Push a tag with the same version: `git tag v0.5.1 && git push origin v0.5.1`.
 
 To get the packages for a test without a release, run the workflow by hand in the Actions tab.
 The packages are artifacts of the run.

@@ -1,6 +1,6 @@
 [project]
 name = "scriptorio-qt"
-version = "0.5.0"
+version = "0.5.1"
 description = "Transcribe scanned documents: an image viewer beside a Markdown editor"
 readme = "README.md"
 license = "GPL-3.0-or-later"
