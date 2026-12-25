@@ -121,6 +121,18 @@ The Pascal source is in `scriptoria-code/` for reference only.
 9. The scan reads each directory one time, and the conversion reads and writes each file one time. This keeps the work short on a slow disk.
 10. A fast reader handles the simple RTF files of a RichEdit control (WordPad). The `striprtf` package reads all other RTF files. A test makes sure that the two give the same text.
 
+## Large root directories
+
+The application must stay usable with more than 100 000 files on a slow disk.
+
+1. A thread reads all the `tags.json` files one time when the root directory opens. Then the application keeps the available tags in memory.
+2. The tag bar is usable before this thread completes. It then proposes only the tags known at that time.
+3. A tag change that a different program makes shows only after the root directory opens again.
+4. The transcript search runs in a thread. The status bar shows the number of transcripts examined. A new search stops the search in progress.
+5. The search keeps the text of each transcript in memory, without case and accents. It reads a file again only if its size or its change time is different.
+6. The memory for this text has a limit of 300 million characters. Above the limit, the search reads the files each time.
+7. The open of an image reads its directory list, its transcript and one `tags.json` file. It does not read the directory tree.
+
 ## Help
 
 1. About shows the version, the license and the credit to Scriptoria.

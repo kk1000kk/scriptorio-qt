@@ -33,3 +33,28 @@ def test_search_transcripts(tmp_path):
     matches = search_transcripts(tmp_path, " DEPUTE ")
     assert [(m.image.name, m.line, m.column, m.length) for m in matches] == [("a.png", 1, 3, 6), ("b.JPG", 0, 3, 6)]
     assert search_transcripts(tmp_path, "  ") == []
+
+
+def test_fold_keeps_the_length():
+    from scriptorio_qt.workdir import fold
+
+    assert fold("Député ÀÉÎÕÜ çœ İ ß") == "depute aeiou cœ i ß"
+    assert len(fold("İ ß ﬁ Ǆ")) == len("İ ß ﬁ Ǆ")
+
+
+def test_index_reads_a_changed_transcript_again(tmp_path):
+    import os
+
+    from scriptorio_qt.workdir import TranscriptIndex
+
+    (tmp_path / "a.png").touch()
+    transcript = tmp_path / "a.md"
+    transcript.write_text("le député\n", encoding="utf-8")
+    index = TranscriptIndex()
+    assert [m.text for m in index.search(tmp_path, "depute")] == ["le député"]
+    assert [m.text for m in index.search(tmp_path, "DEPUTE")] == ["le député"]  # from the cache
+    transcript.write_text("un notaire\n", encoding="utf-8")
+    os.utime(transcript, ns=(1, 1))  # a change that the size does not show
+    assert index.search(tmp_path, "depute") == []
+    assert [m.text for m in index.search(tmp_path, "notaire")] == ["un notaire"]
+    assert index.search(tmp_path, "notaire", cancelled=lambda: True) is None

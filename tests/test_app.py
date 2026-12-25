@@ -58,6 +58,7 @@ def test_search_result_opens_image_and_selects_match(window):
     window.open_path(window.images_dir.parent)
     window.search_edit.setText("TWO")
     window.search()
+    window.wait_idle()
     assert window.stack.currentWidget() is window.results and window.results.count() == 2
     assert window.results.item(0).text() == os.path.join("images", "image2.png")
     window._open_result(window.results.item(1))
@@ -65,6 +66,7 @@ def test_search_result_opens_image_and_selects_match(window):
     assert window.editor.textCursor().selectedText() == "two"
     window.search_edit.clear()
     window.search()
+    window.wait_idle()
     assert window.stack.currentWidget() is window.tree
 
 
@@ -81,19 +83,25 @@ def test_tags_are_saved_immediately_and_filter_the_panel(window):
     assert not window.editor.document().isModified()
 
     window.set_filter_tags(["Notaire"])
+    window.wait_idle()
     headers = [window.results.item(i).text() for i in range(0, window.results.count(), 2)]
     assert [os.path.basename(h) for h in headers] == ["image2.png", "image10.png"]
     window.search_edit.setText("two")  # the text search and the tags together
     window.search()
+    window.wait_idle()
     assert window.results.count() == 2
     window.set_filter_tags(["Notaire", "1755"])
+    window.wait_idle()
     assert window.results.count() == 0
     window.search_edit.clear()
     window.search()
+    window.wait_idle()
     assert window.results.count() == 2
     window.tag_bar.remove("1755")  # image10 is the open image
+    window.wait_idle()
     assert window.results.count() == 0
     window.set_filter_tags([])
+    window.wait_idle()
     assert window.stack.currentWidget() is window.tree
 
 

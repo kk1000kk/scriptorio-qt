@@ -45,10 +45,15 @@ def set_image_tags(image: Path, tags: list[str]) -> None:
     temporary.replace(path)  # the old file stays complete if the write fails
 
 
-def all_tags(root: Path) -> dict[Path, list[str]]:
-    """Each image below the root that has tags. Entries for missing images are ignored."""
+def all_tags(root: Path, cancelled=lambda: False) -> dict[Path, list[str]]:
+    """Each image below the root that has tags. Entries for missing images are ignored.
+
+    This reads the full directory tree. `cancelled()` stops it when it returns True.
+    """
     result = {}
     for directory, subdirectories, files in os.walk(root):
+        if cancelled():
+            break
         subdirectories.sort(key=natural_key)
         if TAGS_FILE not in files:
             continue
