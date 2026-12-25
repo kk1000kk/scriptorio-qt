@@ -1,12 +1,13 @@
 """Main window: menus, actions, navigation and the save rules."""
 
 import json
+import time
 
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QLocale, QSettings, Qt, QTimer
+from PySide6.QtCore import QDir, QLocale, QSettings, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QImageReader, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QProgressDialog,
     QSplitter,
     QStackedWidget,
     QToolButton,
@@ -31,7 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from .adjustments import SliderDialog
-from .convert import convert_rtf_transcripts, rtf_without_transcript
+from .convert import convert_files, rtf_without_transcript
 from .editor import Editor, FindDialog
 from .i18n import available_languages, tr
 from .image_view import ImageView
@@ -63,6 +65,34 @@ class ExplorerModel(QFileSystemModel):
         return value
 
 QImageReader.setAllocationLimit(0)  # A scan can be larger than the default limit of Qt.
+
+
+class ConvertWorker(QThread):
+    """Finds or converts RTF files in a thread, so that the window stays active.
+
+    With `paths=None` it finds the RTF files below the root. With a list, it converts the list.
+    """
+
+    progress = Signal(int, int)  # done, total. The total is 0 during the scan.
+
+    def __init__(self, root: Path, paths: list[Path] | None = None, parent=None):
+        super().__init__(parent)
+        self.root = root
+        self.paths = paths
+        self.result = None
+        self._last_report = 0.0
+
+    def _report(self, done: int, total: int = 0) -> None:
+        now = time.monotonic()
+        if now - self._last_report >= 0.1 or done == total:  # no more than 10 signals each second
+            self._last_report = now
+            self.progress.emit(done, total)
+
+    def run(self) -> None:
+        if self.paths is None:
+            self.result = rtf_without_transcript(self.root, self._report, self.isInterruptionRequested)
+        else:
+            self.result = convert_files(self.paths, self._report, self.isInterruptionRequested)
 
 
 class MainWindow(QMainWindow):
@@ -445,11 +475,38 @@ class MainWindow(QMainWindow):
             return self.save()
         return answer == buttons.Discard
 
+    def _run_with_progress(self, worker: ConvertWorker, label: str):
+        """Run the worker behind a progress dialog. Return (result, cancelled)."""
+        dialog = QProgressDialog(label.format(done=0, total=0), tr("Cancel"), 0, 0, self)
+        dialog.setWindowTitle(APP_NAME)
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.setMinimumDuration(0)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+
+        def show_progress(done: int, total: int) -> None:
+            dialog.setLabelText(label.format(done=done, total=total))
+            if total:
+                dialog.setRange(0, total)
+                dialog.setValue(done)
+
+        worker.progress.connect(show_progress)
+        worker.finished.connect(dialog.accept)
+        dialog.canceled.connect(worker.requestInterruption)
+        worker.start()
+        dialog.exec()
+        worker.wait()  # after Cancel, the worker completes the current file first
+        return worker.result, dialog.wasCanceled()
+
     def convert_rtf(self) -> None:
         """Make a Markdown transcript for each RTF file below the root directory that has none."""
         if self.root is None or not self.maybe_save():
             return
-        pending = rtf_without_transcript(self.root)
+        pending, cancelled = self._run_with_progress(
+            ConvertWorker(self.root, None, self), tr("Looking for RTF files...\n{done} found")
+        )
+        if cancelled:
+            return
         if not pending:
             QMessageBox.information(self, APP_NAME, tr("No RTF file without a transcript is below the root directory."))
             return
@@ -460,12 +517,12 @@ class MainWindow(QMainWindow):
         buttons = QMessageBox.StandardButton
         if QMessageBox.question(self, APP_NAME, question, buttons.Yes | buttons.No, buttons.Yes) != buttons.Yes:
             return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            result = convert_rtf_transcripts(self.root)
-        finally:
-            QApplication.restoreOverrideCursor()
+        result, _ = self._run_with_progress(
+            ConvertWorker(self.root, pending, self), tr("Converting the RTF files...\n{done} of {total}")
+        )
         message = tr("{count} transcripts made.").format(count=result.converted)
+        if result.cancelled:
+            message += "\n" + tr("You stopped the conversion. Start it again to convert the other files.")
         if result.empty:
             message += "\n" + tr("{count} RTF files have no text.").format(count=result.empty)
         if result.failed:

@@ -116,6 +116,10 @@ The Pascal source is in `scriptoria-code/` for reference only.
 4. An RTF file with no text gives no transcript.
 5. The command asks about unsaved changes first, then shows the number of files and asks for confirmation.
 6. At the end, a message shows the number of transcripts and the files that failed.
+7. The work runs in a thread. A progress dialog shows the number of files found, then the number of files converted.
+8. The Cancel button of the progress dialog stops the work. The transcripts already made stay, and the next run continues with the other files.
+9. The scan reads each directory one time, and the conversion reads and writes each file one time. This keeps the work short on a slow disk.
+10. A fast reader handles the simple RTF files of a RichEdit control (WordPad). The `striprtf` package reads all other RTF files. A test makes sure that the two give the same text.
 
 ## Help
 
