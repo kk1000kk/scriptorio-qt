@@ -38,6 +38,7 @@ from .editor import Editor, FindDialog
 from .i18n import available_languages, tr
 from .image_view import ImageView
 from .tag_bar import TagBar
+from .updater import check_for_updates
 from .tags import all_tags, available_tags, image_tags, set_image_tags
 from .workdir import IMAGE_EXTENSIONS, TranscriptIndex, fold, list_images, natural_key, neighbor, transcript_path
 
@@ -263,6 +264,9 @@ class MainWindow(QMainWindow):
         self.act_search = a(tr("&Search Transcripts..."), self.focus_search, "Ctrl+Shift+F", "system-search")
         self.act_font = a(tr("Change F&ont..."), self.change_font, None, "preferences-desktop-font")
         self.act_about = a(tr("&About"), self.about, None, "help-about")
+        self.act_update = a(
+            tr("Check for &Updates..."), lambda: check_for_updates(self), None, "system-software-update"
+        )
 
         self.position_group = QActionGroup(self)
         self.position_actions = {}
@@ -315,7 +319,7 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda _=False, c=code: self.set_language(c))
             language_group.addAction(action)
 
-        bar.addMenu(tr("&Help")).addAction(self.act_about)
+        bar.addMenu(tr("&Help")).addActions([self.act_update, self.act_about])
 
         toolbar = self.addToolBar(tr("Main"))
         toolbar.setObjectName("main_toolbar")
@@ -521,8 +525,11 @@ class MainWindow(QMainWindow):
             return self.save()
         return answer == buttons.Discard
 
-    def _run_with_progress(self, worker: ConvertWorker, label: str):
-        """Run the worker behind a progress dialog. Return (result, cancelled)."""
+    def _run_with_progress(self, worker, label: str):
+        """Run the worker behind a progress dialog. Return (result, cancelled).
+
+        The worker is a thread with a `progress(done, total)` signal and a `result`.
+        """
         dialog = QProgressDialog(label.format(done=0, total=0), tr("Cancel"), 0, 0, self)
         dialog.setWindowTitle(APP_NAME)
         dialog.setWindowModality(Qt.WindowModality.WindowModal)

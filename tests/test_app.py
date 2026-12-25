@@ -178,3 +178,27 @@ def test_apply_to_image_does_not_change_source():
     result = apply_to_image(source, Adjustments(brightness=20, red=10))
     assert result.pixelColor(1, 1).getRgb()[:3] == (130, 120, 120)
     assert source.pixelColor(1, 1).getRgb()[:3] == (100, 100, 100)
+
+
+def test_check_for_updates_dialogs(window, monkeypatch):
+    from scriptorio_qt import update, updater
+
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information", lambda parent, title, text: shown.append(text))
+    monkeypatch.setattr(QMessageBox, "warning", lambda parent, title, text: shown.append(text))
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text() + "|" + box.informativeText()))
+
+    monkeypatch.setattr(update, "fetch_latest", lambda: update.Release("0.0.1", "", "https://example.com"))
+    updater.check_for_updates(window)
+    assert "latest version" in shown[-1]
+
+    monkeypatch.setattr(update, "fetch_latest", lambda: update.Release("999.0.0", "notes", "https://example.com"))
+    updater.check_for_updates(window)
+    assert "999.0.0" in shown[-1] and "uv tool install --force" in shown[-1]  # the tests run from the source
+
+    def fail():
+        raise update.UpdateError("no network")
+
+    monkeypatch.setattr(update, "fetch_latest", fail)
+    updater.check_for_updates(window)
+    assert "no network" in shown[-1]

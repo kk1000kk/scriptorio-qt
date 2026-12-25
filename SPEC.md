@@ -136,6 +136,20 @@ The application must stay usable with more than 100 000 files on a slow disk.
 ## Help
 
 1. About shows the version, the license and the credit to Scriptoria.
+2. Check for Updates asks GitHub for the latest release. Refer to Updates.
+
+## Updates
+
+1. The application contacts GitHub only when the user selects Help > Check for Updates. It makes no check at start.
+2. If the latest release is newer, a dialog shows the two versions and the release notes.
+3. The Windows installer and the AppImage can update themselves, with the "Update now" button.
+4. The application downloads the file with a progress dialog and a Cancel button.
+5. It compares the SHA-256 value of the file with the value that GitHub gives. It refuses a file with a wrong value or with no value.
+6. It shows the save prompt for unsaved changes, starts the new version, and closes.
+7. On Windows, the new version is the installer, which replaces the old version.
+8. The AppImage replaces its own file. The path and the name of the file do not change.
+9. The other install types (`.deb`, `.tar.gz`, uv) get a button that opens the release page, and the command to run.
+10. An AppImage in a directory without write permission is one of these other types.
 
 ## Module layout
 
@@ -151,6 +165,8 @@ src/scriptorio_qt/
   tags.py          tags.json files, no Qt
   tag_bar.py       tags of the open image
   convert.py       RTF to Markdown, no Qt
+  update.py        latest release, download, self-update, no Qt
+  updater.py       dialogs of Check for Updates
   i18n.py          tr() and the language selection
   locales/fr.json  French catalog
 tests/
