@@ -57,8 +57,9 @@ def test_search_result_opens_image_and_selects_match(window):
     window.open_path(window.images_dir.parent)
     window.search_edit.setText("TWO")
     window.search()
-    assert window.stack.currentWidget() is window.results and window.results.count() == 1
-    window._open_result(window.results.item(0))
+    assert window.stack.currentWidget() is window.results and window.results.count() == 2
+    assert window.results.item(0).text() == os.path.join("images", "image2.png")
+    window._open_result(window.results.item(1))
     assert window.image_path.name == "image2.png"
     assert window.editor.textCursor().selectedText() == "two"
     window.search_edit.clear()

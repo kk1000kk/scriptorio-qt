@@ -82,7 +82,7 @@ The Pascal source is in `scriptoria-code/` for reference only.
 2. While the field has text, a result list replaces the explorer. An empty field shows the explorer again.
 3. The search reads each transcript below the root directory. It reads the files, not the unsaved text of the editor.
 4. A line is a match if it contains the text of the field. Upper case, lower case and accents make no difference.
-5. Each result shows the image path and the part of the line around the match.
+5. The result list shows the path of each image one time, as a bold row. Below it, each match shows the part of the line around it.
 6. A click on a result opens the image and selects the match in the editor.
 7. The status bar shows the number of lines and transcripts with a match.
 

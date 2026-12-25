@@ -446,11 +446,21 @@ class MainWindow(QMainWindow):
             self.statusBar().clearMessage()
             return
         matches = search_transcripts(self.root, query)
+        header_font = self.results.font()
+        header_font.setBold(True)
+        previous = None
         for match in matches[:MAX_RESULTS]:
+            if match.image != previous:  # one header row for each image, then its matches
+                previous = match.image
+                header = QListWidgetItem(str(match.image.relative_to(self.root)))
+                header.setFont(header_font)
+                header.setBackground(self.palette().alternateBase())
+                header.setData(Qt.ItemDataRole.UserRole, match)
+                self.results.addItem(header)
             start = max(0, match.column - SNIPPET_CONTEXT)
             end = match.column + match.length + SNIPPET_CONTEXT
             snippet = ("..." if start else "") + match.text[start:end].strip() + ("..." if end < len(match.text) else "")
-            item = QListWidgetItem(f"{match.image.relative_to(self.root)}\n{snippet}")
+            item = QListWidgetItem("    " + snippet)
             item.setData(Qt.ItemDataRole.UserRole, match)
             self.results.addItem(item)
         self.stack.setCurrentWidget(self.results)
