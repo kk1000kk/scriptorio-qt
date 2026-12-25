@@ -53,6 +53,19 @@ def test_root_directory_opens_its_last_image(window):
     assert window.open_path(root)
 
 
+def test_search_result_opens_image_and_selects_match(window):
+    window.open_path(window.images_dir.parent)
+    window.search_edit.setText("TWO")
+    window.search()
+    assert window.stack.currentWidget() is window.results and window.results.count() == 1
+    window._open_result(window.results.item(0))
+    assert window.image_path.name == "image2.png"
+    assert window.editor.textCursor().selectedText() == "two"
+    window.search_edit.clear()
+    window.search()
+    assert window.stack.currentWidget() is window.tree
+
+
 def test_open_directory_loads_first_image_and_transcript(window):
     assert window.open_path(window.images_dir)
     assert window.image_path.name == "image1.png"

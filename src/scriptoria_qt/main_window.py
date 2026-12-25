@@ -14,20 +14,28 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFileSystemModel,
     QFontDialog,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QSplitter,
+    QStackedWidget,
     QTreeView,
+    QVBoxLayout,
+    QWidget,
 )
 
 from .adjustments import SliderDialog
 from .editor import Editor, FindDialog
 from .image_view import ImageView
-from .workdir import IMAGE_EXTENSIONS, list_images, neighbor, transcript_path
+from .workdir import IMAGE_EXTENSIONS, list_images, neighbor, search_transcripts, transcript_path
 
 APP_NAME = "scriptoria-qt"
 POSITIONS = ("left", "right", "top", "bottom")
 TRANSCRIPT_MARK = "\u2713 "
+MAX_RESULTS = 2000
+SNIPPET_CONTEXT = 40
 
 
 class ExplorerModel(QFileSystemModel):
@@ -74,7 +82,25 @@ class MainWindow(QMainWindow):
         self.tree.selectionModel().currentChanged.connect(self._tree_current_changed)
         self.dock = QDockWidget("Explorer")
         self.dock.setObjectName("images_dock")
-        self.dock.setWidget(self.tree)
+        self.search_edit = QLineEdit(placeholderText="Search the transcripts...", clearButtonEnabled=True)
+        self.results = QListWidget()
+        self.results.setWordWrap(True)
+        self.results.itemClicked.connect(self._open_result)
+        self.results.itemActivated.connect(self._open_result)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.tree)
+        self.stack.addWidget(self.results)
+        # Search one time after the user stops typing.
+        self._search_timer = QTimer(self, singleShot=True, interval=300)
+        self._search_timer.timeout.connect(self.search)
+        self.search_edit.textChanged.connect(self._search_timer.start)
+        self.search_edit.returnPressed.connect(self.search)
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.search_edit)
+        layout.addWidget(self.stack)
+        self.dock.setWidget(panel)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
 
         self.find_dialog = FindDialog(self.editor, self)
@@ -136,6 +162,7 @@ class MainWindow(QMainWindow):
         self.act_replace = a(
             "&Replace...", lambda: self.find_dialog.open_for(True), "Ctrl+H", "edit-find-replace"
         )
+        self.act_search = a("&Search Transcripts...", self.focus_search, "Ctrl+Shift+F", "system-search")
         self.act_font = a("Change F&ont...", self.change_font, None, "preferences-desktop-font")
         self.act_about = a("&About", self.about, None, "help-about")
 
@@ -167,6 +194,7 @@ class MainWindow(QMainWindow):
         menu.addActions([self.act_cut, self.act_copy, self.act_paste, self.act_delete, self.act_select_all])
         menu.addSeparator()
         menu.addActions([self.act_find, self.act_find_next, self.act_find_previous, self.act_replace])
+        menu.addAction(self.act_search)
         menu.addSeparator()
         menu.addAction(self.act_font)
 
@@ -219,6 +247,8 @@ class MainWindow(QMainWindow):
         self.set_image_position(s.value("image_position", "left"))
         if s.contains("splitter"):
             self.splitter.restoreState(s.value("splitter"))
+        else:
+            self.splitter.setSizes([10000, 10000])  # two equal parts
         font = QFont("monospace")
         font.setStyleHint(QFont.StyleHint.Monospace)
         if s.contains("font"):
@@ -268,6 +298,7 @@ class MainWindow(QMainWindow):
         self.tree.setRootIndex(self.model.setRootPath(str(directory)))
         self.dock.setWindowTitle(f"Explorer - {directory.name}")
         self.settings.setValue("root", str(directory))
+        self.search_edit.clear()
 
     def open_path(self, path: Path) -> bool:
         """Open an image. A directory becomes the root, and its first image opens."""
@@ -397,6 +428,44 @@ class MainWindow(QMainWindow):
         if not self.open_image(path):
             # The view can finish its own selection after this signal.
             QTimer.singleShot(0, self._select_current)
+
+    # ----- search ------------------------------------------------------------
+
+    def focus_search(self) -> None:
+        self.dock.show()
+        self.search_edit.setFocus()
+        self.search_edit.selectAll()
+
+    def search(self) -> None:
+        """Show the transcript lines of the root directory that contain the query, or the explorer."""
+        self._search_timer.stop()
+        query = self.search_edit.text().strip()
+        self.results.clear()
+        if not query or self.root is None:
+            self.stack.setCurrentWidget(self.tree)
+            self.statusBar().clearMessage()
+            return
+        matches = search_transcripts(self.root, query)
+        for match in matches[:MAX_RESULTS]:
+            start = max(0, match.column - SNIPPET_CONTEXT)
+            end = match.column + match.length + SNIPPET_CONTEXT
+            snippet = ("..." if start else "") + match.text[start:end].strip() + ("..." if end < len(match.text) else "")
+            item = QListWidgetItem(f"{match.image.relative_to(self.root)}\n{snippet}")
+            item.setData(Qt.ItemDataRole.UserRole, match)
+            self.results.addItem(item)
+        self.stack.setCurrentWidget(self.results)
+        transcripts = len({match.image for match in matches})
+        message = f"{len(matches)} lines in {transcripts} transcripts contain \"{query}\"."
+        if len(matches) > MAX_RESULTS:
+            message += f" The list shows the first {MAX_RESULTS}."
+        self.statusBar().showMessage(message)
+
+    def _open_result(self, item) -> None:
+        match = item.data(Qt.ItemDataRole.UserRole)
+        if match.image != self.image_path and not self.open_image(match.image):
+            return
+        self.editor.select_range(match.line, match.column, match.length)
+        self.editor.setFocus()
 
     # ----- adjustments -------------------------------------------------------
 

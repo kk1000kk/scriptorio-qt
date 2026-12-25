@@ -76,6 +76,16 @@ The Pascal source is in `scriptoria-code/` for reference only.
 8. The order is a natural sort of the file names: `image2` is before `image10`.
 9. Each change of image follows the unsaved-changes rule of the Transcript section.
 
+## Search
+
+1. A search field is above the explorer. Text > Search Transcripts (Ctrl+Shift+F) puts the cursor in it.
+2. While the field has text, a result list replaces the explorer. An empty field shows the explorer again.
+3. The search reads each transcript below the root directory. It reads the files, not the unsaved text of the editor.
+4. A line is a match if it contains the text of the field. Upper case, lower case and accents make no difference.
+5. Each result shows the image path and the part of the line around the match.
+6. A click on a result opens the image and selects the match in the editor.
+7. The status bar shows the number of lines and transcripts with a match.
+
 ## Help
 
 1. About shows the version, the license and the credit to Scriptoria.

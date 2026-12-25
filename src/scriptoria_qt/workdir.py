@@ -1,6 +1,9 @@
 """Images of a working directory and their transcript paths. No Qt."""
 
+import os
 import re
+import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp")
@@ -29,3 +32,38 @@ def neighbor(images: list[Path], current: Path, step: int) -> Path | None:
     except ValueError:
         return None
     return images[index] if 0 <= index < len(images) else None
+
+
+@dataclass(frozen=True)
+class Match:
+    image: Path
+    line: int  # 0-based line of the transcript
+    column: int
+    length: int
+    text: str  # the full line
+
+
+def fold(text: str) -> str:
+    """Lower case without accents. The result has the same length as the text."""
+    return "".join(unicodedata.normalize("NFD", char)[0].lower() for char in text)
+
+
+def search_transcripts(root: Path, query: str) -> list[Match]:
+    """Each transcript line below the root that contains the query. Case and accents do not matter."""
+    query = fold(query.strip())
+    if not query:
+        return []
+    matches = []
+    for directory, subdirectories, _ in os.walk(root):
+        subdirectories.sort(key=natural_key)
+        for image in list_images(Path(directory)):
+            transcript = transcript_path(image)
+            try:
+                lines = transcript.read_text(encoding="utf-8").split("\n")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for number, line in enumerate(lines):
+                column = fold(line).find(query)
+                if column >= 0:
+                    matches.append(Match(image, number, column, len(query), line))
+    return matches

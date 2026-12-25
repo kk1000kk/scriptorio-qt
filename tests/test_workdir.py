@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from scriptoria_qt.workdir import list_images, neighbor, transcript_path
+from scriptoria_qt.workdir import list_images, neighbor, search_transcripts, transcript_path
 
 
 def test_transcript_path():
@@ -20,3 +20,16 @@ def test_neighbor():
     assert neighbor(images, images[0], -1) is None
     assert neighbor(images, images[1], 1) is None
     assert neighbor(images, Path("c.png"), 1) is None
+
+
+def test_search_transcripts(tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    (tmp_path / "a.png").touch()
+    (tmp_path / "a.md").write_text("first line\nle Député du roy\n", encoding="utf-8")
+    (sub / "b.JPG").touch()
+    (sub / "b.md").write_text("un depute\n", encoding="utf-8")
+    (sub / "orphan.md").write_text("depute without image\n", encoding="utf-8")
+    matches = search_transcripts(tmp_path, " DEPUTE ")
+    assert [(m.image.name, m.line, m.column, m.length) for m in matches] == [("a.png", 1, 3, 6), ("b.JPG", 0, 3, 6)]
+    assert search_transcripts(tmp_path, "  ") == []

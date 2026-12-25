@@ -92,6 +92,17 @@ class Editor(QPlainTextEdit):
         self.setTextCursor(cursor)
         return False
 
+    def select_range(self, line: int, column: int, length: int) -> None:
+        """Select a part of a line and show it."""
+        block = self.document().findBlockByNumber(line)
+        if not block.isValid():
+            return
+        cursor = QTextCursor(block)
+        cursor.setPosition(block.position() + min(column, block.length() - 1))
+        cursor.movePosition(QTextCursor.MoveOperation.Right, QTextCursor.MoveMode.KeepAnchor, length)
+        self.setTextCursor(cursor)
+        self.centerCursor()
+
     def replace_selection(self, text: str, replacement: str, case: bool = False) -> bool:
         """Replace the selection if it is a match."""
         selected = self.textCursor().selectedText()
