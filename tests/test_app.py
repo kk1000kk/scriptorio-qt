@@ -41,6 +41,18 @@ def test_image_in_subdirectory_keeps_root(window):
     assert [p.name for p in window.images] == ["image1.png", "image2.png", "image10.png"]
 
 
+def test_root_directory_opens_its_last_image(window):
+    root = window.images_dir.parent
+    (root / "other").mkdir()
+    window.open_path(root)
+    window.open_path(window.images_dir / "image10.png")
+    window.open_path(root / "other")  # a different root directory, with no image
+    assert window.open_path(root)
+    assert window.image_path.name == "image10.png"
+    (window.images_dir / "image10.png").unlink()  # the last image is not there: no error
+    assert window.open_path(root)
+
+
 def test_open_directory_loads_first_image_and_transcript(window):
     assert window.open_path(window.images_dir)
     assert window.image_path.name == "image1.png"

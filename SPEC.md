@@ -67,9 +67,9 @@ The Pascal source is in `scriptoria-code/` for reference only.
 ## Navigation
 
 1. The side panel is an explorer: a tree of the root directory with its subdirectories and their images.
-2. File > Open Folder, or a directory path as the command argument, sets the root directory. Its first image opens, if it has one.
+2. File > Open Folder, or a directory path as the command argument, sets the root directory. The last image that was open below this root directory opens. If none exists, the first image of the root directory opens.
 3. If an image opens from outside the root directory, its directory becomes the root directory.
-4. The application starts with the root directory of the last session.
+4. With no command argument, the application starts with the root directory of the last session and its last image.
 5. A click on an image in the explorer opens it.
 6. The explorer marks each image that has a transcript.
 7. Previous Image and Next Image are menu commands, toolbar buttons and keyboard shortcuts (Alt+Left, Alt+Right). They move through the working directory only.

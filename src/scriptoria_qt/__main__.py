@@ -14,12 +14,11 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     window = MainWindow()
     window.show()
-    arguments = app.arguments()[1:]
-    if arguments:
+    # With no argument, start from the root directory of the last session.
+    target = next(iter(app.arguments()[1:]), None) or window.settings.value("root")
+    if target and Path(target).exists():
         # The view must have its final size before it fits the image.
-        QTimer.singleShot(0, lambda: window.open_path(Path(arguments[0])))
-    elif (root := window.settings.value("root")) and Path(root).is_dir():
-        window.set_root(Path(root))  # the explorer of the last session
+        QTimer.singleShot(0, lambda: window.open_path(Path(target)))
     return app.exec()
 
 

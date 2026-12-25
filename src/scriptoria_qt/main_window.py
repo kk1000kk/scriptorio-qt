@@ -1,5 +1,7 @@
 """Main window: menus, actions, navigation and the save rules."""
 
+import json
+
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -273,8 +275,18 @@ class MainWindow(QMainWindow):
         if not path.is_dir():
             return self.open_image(path)
         self.set_root(path)
+        last = self._last_images().get(str(path))
+        if last and Path(last).is_file() and self.open_image(Path(last)):
+            return True
         images = list_images(path)
         return self.open_image(images[0]) if images else True
+
+    def _last_images(self) -> dict[str, str]:
+        """The last open image of each root directory."""
+        try:
+            return dict(json.loads(self.settings.value("last_images", "{}")))
+        except (TypeError, ValueError):
+            return {}
 
     def open_image(self, path: Path) -> bool:
         """Open an image and its transcript. Return False if the current image stays."""
@@ -305,6 +317,9 @@ class MainWindow(QMainWindow):
         if self.root is None or not path.is_relative_to(self.root):
             self.set_root(path.parent)
         self.images = list_images(path.parent)
+        last_images = self._last_images()
+        last_images[str(self.root)] = str(path)
+        self.settings.setValue("last_images", json.dumps(last_images))
         self._select_current()
         self._update_title()
         self._update_actions()
