@@ -6,15 +6,15 @@ The Pascal source is in `scriptoria-code/` for reference only.
 
 ## Decisions
 
-| Subject | Decision |
-| --- | --- |
-| Language | Python 3.12 or later |
-| Qt binding | PySide6 |
-| Install | `uv tool install .` gives the `scriptoria-qt` command. `uv run scriptoria-qt` runs it from the source. |
-| License | GPLv3, with a credit to Scriptoria |
-| Name | `scriptoria-qt`, temporary |
-| Project file | None. The working directory is the document. |
-| Transcript format | Markdown, UTF-8, one file for each image |
+| Subject           | Decision                                                                                               |
+|-------------------|--------------------------------------------------------------------------------------------------------|
+| Language          | Python 3.12 or later                                                                                   |
+| Qt binding        | PySide6                                                                                                |
+| Install           | `uv tool install .` gives the `scriptoria-qt` command. `uv run scriptoria-qt` runs it from the source. |
+| License           | GPLv3, with a credit to Scriptoria                                                                     |
+| Name              | `scriptoria-qt`, temporary                                                                             |
+| Project file      | None. The working directory is the document.                                                           |
+| Transcript format | Markdown, UTF-8, one file for each image                                                               |
 
 ## Window
 
