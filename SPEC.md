@@ -1,0 +1,103 @@
+# scriptoria-qt specification
+
+scriptoria-qt is a Python and Qt port of Scriptoria, a Pascal program by João Marcelo S. Vaz (GPLv3, 2010 to 2013).
+The Pascal source is in `scriptoria-code/` for reference only.
+`GLOSSARY.md` defines the terms.
+
+## Decisions
+
+| Subject | Decision |
+| --- | --- |
+| Language | Python 3.12 or later |
+| Qt binding | PySide6 |
+| Install | `uv tool install .` gives the `scriptoria-qt` command. `uv run scriptoria-qt` runs it from the source. |
+| License | GPLv3, with a credit to Scriptoria |
+| Name | `scriptoria-qt`, temporary |
+| Project file | None. The working directory is the document. |
+| Transcript format | Markdown, UTF-8, one file for each image |
+
+## Window
+
+1. The window has a splitter with the image view on one side and the editor on the other side.
+2. The Options menu puts the image at the top, left, bottom or right.
+3. A side list shows the images of the working directory.
+4. The application keeps the image position, the font and the window size between sessions (`QSettings`).
+
+## Image
+
+1. File > Open shows a file dialog for one image. Its directory becomes the working directory.
+2. The application accepts a path as a command argument. A directory path opens its first image.
+3. The supported formats are those that Qt reads: PNG, JPEG, TIFF, BMP, GIF, WebP.
+4. Zoom In and Zoom Out are menu commands and toolbar buttons.
+5. Ctrl + mouse wheel changes the zoom around the pointer.
+6. A drag with the left mouse button moves the image.
+7. Fit to Window and Actual Size are new commands.
+
+## Adjustments
+
+1. The Brightness/Contrast dialog has two sliders, each from -255 to 255, and a Reset button.
+2. The Color Balance dialog has Red, Green and Blue sliders, each from -255 to 255, and a Reset button.
+3. The view shows the result while the slider moves.
+4. The formulas are those of `scriptoria-code/src/Utils.pas`:
+   - brightness: `v + b`
+   - contrast: `((v/255 - 0.5) * ((255 + c)/255)^2 + 0.5) * 255`
+   - color balance: `v + r`, `v + g`, `v + b` for each channel
+   - each result is clamped to 0..255.
+5. The adjustments stay active when the image changes, until a reset.
+6. The application never writes to an image file.
+
+## Transcript
+
+1. When an image opens, the application loads its transcript into the editor.
+2. If no transcript file exists, the editor is empty. The application makes no file before the first save.
+3. Save (Ctrl+S) writes the transcript path. No file dialog shows.
+4. A save of an empty editor with no transcript file writes nothing.
+5. If unsaved changes exist when the image changes or the application closes, a prompt shows: Save, Discard, Cancel. Cancel keeps the current image.
+6. The window title shows the image name and a mark for unsaved changes.
+7. Two images with the same basename (`a.png`, `a.jpg`) share one transcript. This is a known limit.
+
+## Editor
+
+1. The editor shows the Markdown source as plain text with syntax colors. No rendered preview.
+2. Commands: Undo, Redo, Cut, Copy, Paste, Delete, Select All.
+3. Commands: Find, Find Next, Find Previous, Replace, Replace All. Options: match case, whole words.
+4. Change Font shows a font dialog.
+5. A command is disabled when it cannot run (for example, Find with empty text).
+
+## Navigation
+
+1. Previous Image and Next Image are menu commands, toolbar buttons and keyboard shortcuts (Alt+Left, Alt+Right).
+2. A click on an image in the side list opens it.
+3. The order is a natural sort of the file names: `image2` is before `image10`.
+4. The side list marks each image that has a transcript.
+5. Each change of image follows the unsaved-changes rule of the Transcript section.
+
+## Help
+
+1. About shows the version, the license and the credit to Scriptoria.
+
+## Module layout
+
+```
+pyproject.toml
+src/scriptoria_qt/
+  __main__.py      entry point
+  main_window.py   window, menus, actions, settings
+  image_view.py    QGraphicsView: zoom, pan
+  adjustments.py   lookup tables and dialogs, no Qt widgets in the math
+  editor.py        QPlainTextEdit, Markdown colors, find and replace
+  workdir.py       image list, natural sort, transcript path, no Qt
+tests/
+  test_adjustments.py
+  test_workdir.py
+```
+
+`workdir.py` and the math of `adjustments.py` have no Qt imports, so the tests run without a display.
+
+## Not in version 1
+
+- Rendered Markdown preview
+- Automatic save
+- Automatic transcription (OCR, HTR)
+- Translations of the interface
+- Print
