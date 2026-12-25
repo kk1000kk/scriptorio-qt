@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -137,7 +138,8 @@ def test_unsaved_changes_prompt(window, monkeypatch, answer, image, saved):
     window.tree.setCurrentIndex(index)  # a click on image2 in the explorer
     QApplication.processEvents()
     assert window.image_path.name == image
-    assert window.model.filePath(window.tree.currentIndex()) == str(window.image_path)
+    # Qt gives the path with "/" on all systems. Compare paths, not text.
+    assert Path(window.model.filePath(window.tree.currentIndex())) == window.image_path
     assert (window.images_dir / "image1.md").exists() == saved
 
 

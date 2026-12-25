@@ -29,7 +29,14 @@ jobs:
       - name: Run the tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: uv run --no-sync pytest -q
+        # On a failure, the end of the pytest output becomes an annotation of the run.
+        run: |
+          uv run --no-sync pytest -q --tb=short 2>&1 | Tee-Object pytest.log
+          if ($LASTEXITCODE -ne 0) {
+            $text = (Get-Content pytest.log -Tail 80) -join "%0A"
+            Write-Output "::error title=pytest::$text"
+            exit 1
+          }
 
       - name: Read the version
         id: version
