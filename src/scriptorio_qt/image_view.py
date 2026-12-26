@@ -1,7 +1,7 @@
 """Image view with zoom, pan and adjustments."""
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtGui import QImage, QPainter, QPixmap, QTransform
 from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsScene, QGraphicsView
 
 from .adjustments import Adjustments, apply_to_image
@@ -24,6 +24,7 @@ class ImageView(QGraphicsView):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._image: QImage | None = None
         self.adjustments = Adjustments()
+        self.rotation = 0  # degrees clockwise: 0, 90, 180 or 270. For the view only.
         # A slider sends many values. Render one time for each burst.
         self._render_timer = QTimer(self, singleShot=True, interval=30)
         self._render_timer.timeout.connect(self._render)
@@ -44,7 +45,18 @@ class ImageView(QGraphicsView):
 
     def _render(self) -> None:
         if self._image is not None:
-            self._item.setPixmap(QPixmap.fromImage(apply_to_image(self._image, self.adjustments)))
+            image = apply_to_image(self._image, self.adjustments)
+            if self.rotation:
+                image = image.transformed(QTransform().rotate(self.rotation))
+            self._item.setPixmap(QPixmap.fromImage(image))
+
+    def rotate_by(self, degrees: int) -> None:
+        """Turn the view of the image by a multiple of 90 degrees. The image file does not change."""
+        self.rotation = (self.rotation + degrees) % 360
+        if self._image is not None:
+            self._render()
+            self.scene().setSceneRect(self._item.boundingRect())
+            self.fit()
 
     def zoom(self) -> float:
         return self.transform().m11()

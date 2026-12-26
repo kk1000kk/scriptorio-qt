@@ -32,6 +32,8 @@ The Pascal source is in `scriptoria-code/` for reference only.
 5. Ctrl + mouse wheel changes the zoom around the pointer.
 6. A drag with the left mouse button moves the image.
 7. Fit to Window and Actual Size are new commands.
+8. Rotate Left (Ctrl+Shift+R) and Rotate Right (Ctrl+R) turn the view of the image by 90 degrees, then fit it to the window.
+9. The rotation is for the view only. It stays active when the image changes, as the adjustments do, and it ends with the session.
 
 ## Adjustments
 

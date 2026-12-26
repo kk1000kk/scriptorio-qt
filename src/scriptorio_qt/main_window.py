@@ -264,6 +264,8 @@ class MainWindow(QMainWindow):
         self.act_zoom_out = a(tr("Zoom &Out"), self.view.zoom_out, "Ctrl+-", "zoom-out")
         self.act_fit = a(tr("&Fit to Window"), self.view.fit, "Ctrl+9", "zoom-fit-best")
         self.act_actual = a(tr("&Actual Size"), self.view.actual_size, "Ctrl+0", "zoom-original")
+        self.act_rotate_left = a(tr("Rotate &Left"), lambda: self.view.rotate_by(-90), "Ctrl+Shift+R", "object-rotate-left")
+        self.act_rotate_right = a(tr("Rotate &Right"), lambda: self.view.rotate_by(90), "Ctrl+R", "object-rotate-right")
         self.act_brightness = a(tr("&Brightness/Contrast..."), self.brightness_contrast)
         self.act_color = a(tr("&Color Balance..."), self.color_balance)
 
@@ -312,6 +314,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addActions([self.act_zoom_in, self.act_zoom_out, self.act_fit, self.act_actual])
         menu.addSeparator()
+        menu.addActions([self.act_rotate_left, self.act_rotate_right])
+        menu.addSeparator()
         menu.addActions([self.act_brightness, self.act_color])
 
         menu = bar.addMenu(tr("&Text"))
@@ -349,6 +353,7 @@ class MainWindow(QMainWindow):
         toolbar.addActions([self.act_previous, self.act_next])
         toolbar.addSeparator()
         toolbar.addActions([self.act_zoom_in, self.act_zoom_out, self.act_fit, self.act_actual])
+        toolbar.addActions([self.act_rotate_left, self.act_rotate_right])
         toolbar.addSeparator()
         toolbar.addActions([self.act_undo, self.act_redo, self.act_find, self.act_replace])
 
@@ -359,6 +364,7 @@ class MainWindow(QMainWindow):
         has_search = has_text and bool(self.find_dialog.search_text())
         for action in (
             self.act_save, self.act_zoom_in, self.act_zoom_out, self.act_fit, self.act_actual,
+            self.act_rotate_left, self.act_rotate_right,
             self.act_brightness, self.act_color, self.act_paste, self.act_select_all,
         ):
             action.setEnabled(has_image)
