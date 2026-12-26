@@ -204,19 +204,33 @@ def test_check_for_updates_dialogs(window, monkeypatch):
     assert "no network" in shown[-1]
 
 
-def test_rotation_is_for_the_view_only(window):
+def test_rotation_belongs_to_one_image_and_stays_between_sessions(window, tmp_path):
+    import json
+
     path = window.images_dir / "image1.png"
+    stored = window.images_dir / "rotations.json"
     before = path.read_bytes()
     window.open_path(path)
-    size = lambda: (window.view._item.pixmap().width(), window.view._item.pixmap().height())
+    size = lambda win=window: (win.view._item.pixmap().width(), win.view._item.pixmap().height())
     assert size() == (40, 30)
     window.act_rotate_right.trigger()
-    assert size() == (30, 40) and window.view.rotation == 90
-    window.go(1)  # the rotation stays for the next image
-    assert size() == (30, 40)
-    window.act_rotate_left.trigger()
-    window.act_rotate_left.trigger()
-    assert size() == (30, 40) and window.view.rotation == 270
-    window.act_rotate_right.trigger()
+    assert size() == (30, 40) and json.loads(stored.read_text(encoding="utf-8")) == {"image1.png": 90}
+    window.go(1)  # the next image has no rotation
     assert size() == (40, 30) and window.view.rotation == 0
-    assert path.read_bytes() == before
+    window.go(-1)
+    assert size() == (30, 40) and window.view.rotation == 90
+    assert path.read_bytes() == before  # the image file does not change
+
+    again = MainWindow(QSettings(str(tmp_path / "settings2.ini"), QSettings.Format.IniFormat), tmp_path / "cache2")
+    again.open_path(path)  # a new session
+    assert size(again) == (30, 40)
+    again.close()
+
+    window.act_rotate_left.trigger()  # back to 0: no file
+    assert size() == (40, 30) and not stored.exists()
+    window.act_rotate_left.trigger()
+    assert json.loads(stored.read_text(encoding="utf-8")) == {"image1.png": 270}
+    stored.write_text("not json", encoding="utf-8")  # a bad file gives no rotation
+    window.go(1)
+    window.go(-1)
+    assert window.view.rotation == 0

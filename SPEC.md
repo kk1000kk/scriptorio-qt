@@ -33,7 +33,10 @@ The Pascal source is in `scriptoria-code/` for reference only.
 6. A drag with the left mouse button moves the image.
 7. Fit to Window and Actual Size are new commands.
 8. Rotate Left (Ctrl+Shift+R) and Rotate Right (Ctrl+R) turn the view of the image by 90 degrees, then fit it to the window.
-9. The rotation is for the view only. It stays active when the image changes, as the adjustments do, and it ends with the session.
+9. The rotation belongs to one image. The application never writes to the image file.
+10. Each directory stores the rotation of its images in one `rotations.json` file: `{"image1.png": 90}`. The value is 90, 180 or 270 degrees clockwise.
+11. The application writes each rotation change immediately. A directory with no rotation has no `rotations.json` file.
+12. When an image opens, it shows with its stored rotation. An image with no stored rotation shows as the file is.
 
 ## Adjustments
 
@@ -169,6 +172,7 @@ src/scriptorio_qt/
   editor.py        QPlainTextEdit, Markdown colors, find and replace
   workdir.py       image list, natural sort, transcript path, search, no Qt
   tags.py          tags.json files, no Qt
+  rotations.py     rotations.json files, no Qt
   tag_bar.py       tags of the open image
   convert.py       RTF to Markdown, no Qt
   update.py        latest release, download, self-update, no Qt

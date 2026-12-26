@@ -24,7 +24,7 @@ class ImageView(QGraphicsView):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._image: QImage | None = None
         self.adjustments = Adjustments()
-        self.rotation = 0  # degrees clockwise: 0, 90, 180 or 270. For the view only.
+        self.rotation = 0  # degrees clockwise: 0, 90, 180 or 270. The image file does not change.
         # A slider sends many values. Render one time for each burst.
         self._render_timer = QTimer(self, singleShot=True, interval=30)
         self._render_timer.timeout.connect(self._render)

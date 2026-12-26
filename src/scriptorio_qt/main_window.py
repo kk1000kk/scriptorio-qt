@@ -39,6 +39,7 @@ from .convert import convert_files, rtf_without_transcript
 from .editor import Editor, FindDialog
 from .i18n import available_languages, tr
 from .image_view import ImageView
+from .rotations import image_rotation, set_image_rotation
 from .tag_bar import TagBar
 from .updater import check_for_updates
 from .tags import all_tags, available_tags, image_tags, set_image_tags
@@ -264,8 +265,8 @@ class MainWindow(QMainWindow):
         self.act_zoom_out = a(tr("Zoom &Out"), self.view.zoom_out, "Ctrl+-", "zoom-out")
         self.act_fit = a(tr("&Fit to Window"), self.view.fit, "Ctrl+9", "zoom-fit-best")
         self.act_actual = a(tr("&Actual Size"), self.view.actual_size, "Ctrl+0", "zoom-original")
-        self.act_rotate_left = a(tr("Rotate &Left"), lambda: self.view.rotate_by(-90), "Ctrl+Shift+R", "object-rotate-left")
-        self.act_rotate_right = a(tr("Rotate &Right"), lambda: self.view.rotate_by(90), "Ctrl+R", "object-rotate-right")
+        self.act_rotate_left = a(tr("Rotate &Left"), lambda: self.rotate(-90), "Ctrl+Shift+R", "object-rotate-left")
+        self.act_rotate_right = a(tr("Rotate &Right"), lambda: self.rotate(90), "Ctrl+R", "object-rotate-right")
         self.act_brightness = a(tr("&Brightness/Contrast..."), self.brightness_contrast)
         self.act_color = a(tr("&Color Balance..."), self.color_balance)
 
@@ -502,6 +503,7 @@ class MainWindow(QMainWindow):
             return False
         keep_zoom = self.view.has_image()
         self.image_path = path
+        self.view.rotation = image_rotation(path)
         self.view.set_image(image, keep_zoom=keep_zoom)
         self.text_panel.setEnabled(True)
         self.editor.setPlainText(text)
@@ -519,6 +521,16 @@ class MainWindow(QMainWindow):
         self._update_actions()
         self.editor.setFocus()
         return True
+
+    def rotate(self, degrees: int) -> None:
+        """Turn the view of the open image and write its rotation immediately."""
+        if self.image_path is None:
+            return
+        self.view.rotate_by(degrees)
+        try:
+            set_image_rotation(self.image_path, self.view.rotation)
+        except OSError as error:
+            QMessageBox.critical(self, APP_NAME, tr("Cannot write the rotation.") + f"\n{error}")
 
     def save(self) -> bool:
         """Write the transcript. An empty editor makes no new file."""
