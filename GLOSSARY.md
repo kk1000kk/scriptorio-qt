@@ -32,6 +32,14 @@ _Avoid_: Label, keyword, category
 All the tags that an image below the root directory has.
 _Avoid_: Tag list, vocabulary
 
+**Sidecar file**:
+A small JSON file in a directory that maps image names to values, for example `tags.json` or `rotations.json`. A write replaces the file in one step, and an empty map removes the file.
+_Avoid_: Metadata file, companion file
+
+**Tag catalog**:
+The tags of all the images below the root directory, held in memory. A background scan fills it. Each tag edit writes through it, so the filter and the proposals stay current.
+_Avoid_: Tag cache, tag index, tag store
+
 **Adjustment**:
 A change to how the image shows on the screen: brightness, contrast or color balance. An adjustment never changes the image file.
 _Avoid_: Enhancement, filter, edit

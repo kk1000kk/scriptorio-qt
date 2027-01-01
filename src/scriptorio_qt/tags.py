@@ -1,48 +1,36 @@
-"""Tags of the images. Each directory has one `tags.json` file. No Qt."""
+"""Tags of the images. Each directory has one `tags.json` sidecar file. No Qt."""
 
-import json
 import os
 from pathlib import Path
 
+from .sidecar import Sidecar
 from .workdir import fold, natural_key
 
 TAGS_FILE = "tags.json"
 
 
+def _clean_tags(raw) -> list[str] | None:
+    """The string tags of a list, or None for a value that is not a list."""
+    if not isinstance(raw, list):
+        return None
+    return [tag for tag in raw if isinstance(tag, str)]
+
+
+TAGS = Sidecar(TAGS_FILE, _clean_tags)
+
+
 def read_tags(directory: Path) -> dict[str, list[str]]:
     """Image name to tags, for one directory. A missing or bad file gives no tags."""
-    try:
-        data = json.loads((directory / TAGS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    return {
-        name: [tag for tag in tags if isinstance(tag, str)]
-        for name, tags in data.items()
-        if isinstance(tags, list)
-    }
+    return TAGS.read(directory)
 
 
 def image_tags(image: Path) -> list[str]:
-    return read_tags(image.parent).get(image.name, [])
+    return TAGS.get(image) or []
 
 
 def set_image_tags(image: Path, tags: list[str]) -> None:
     """Write the tags of one image. A directory without tags has no file."""
-    data = read_tags(image.parent)
-    if tags:
-        data[image.name] = list(tags)
-    else:
-        data.pop(image.name, None)
-    path = image.parent / TAGS_FILE
-    if not data:
-        path.unlink(missing_ok=True)
-        return
-    ordered = {name: data[name] for name in sorted(data, key=natural_key)}
-    temporary = path.with_name(TAGS_FILE + ".tmp")
-    temporary.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)  # the old file stays complete if the write fails
+    TAGS.set(image, list(tags) or None)
 
 
 def all_tags(root: Path, cancelled=lambda: False) -> dict[Path, list[str]]:
