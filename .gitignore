@@ -5,3 +5,4 @@ archive_images/
 dist/
 build/
 *.spec
+.direnv/
