@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>scriptorio-qt</title>
+</head>
+<body>
+
+<h1>scriptorio-qt</h1>
+
+<p>[ <a href="../index.html" lang="en">English</a> | Fran&ccedil;ais ]</p>
+
+<p>Un logiciel pour transcrire des documents num&eacute;ris&eacute;s.<br>
+Il montre une image et l'&eacute;diteur de son texte dans une seule fen&ecirc;tre.<br>
+Logiciel libre (GPLv3), pour Windows et Linux.<br>
+Un portage Python et Qt de <a href="https://sourceforge.net/projects/scriptoria/">Scriptoria</a>, copyright 2010 Jo&atilde;o Marcelo S. Vaz.</p>
+<p>
+<a href="https://github.com/kk1000kk/scriptorio-qt/releases/latest">T&eacute;l&eacute;charger</a> |
+<a href="https://github.com/kk1000kk/scriptorio-qt">Source sur GitHub</a>
+</p>
+
+<p><img src="../assets/fr/main.png" width="760" alt="La fen&ecirc;tre : l'explorateur, une page de registre num&eacute;ris&eacute;e et l'&eacute;diteur avec la transcription"></p>
+
+<hr>
+
+<h2>Fonctionnalit&eacute;s</h2>
+
+<ul>
+<li>Deux volets : l'image d'un c&ocirc;t&eacute;, la transcription de l'autre.</li>
+<li>Chaque image re&ccedil;oit un fichier Markdown &agrave; c&ocirc;t&eacute; d'elle. Pas de fichier projet, pas de base de donn&eacute;es.</li>
+<li>Un explorateur montre l'arbre des r&eacute;pertoires. Une coche marque chaque page qui a une transcription.</li>
+<li>Recherche dans toutes les transcriptions sous le r&eacute;pertoire racine. Insensible &agrave; la casse et aux accents.</li>
+<li>Donnez des &eacute;tiquettes personnalis&eacute;es aux pages et filtrez le fonds avec elles.</li>
+<li>Zoom, d&eacute;placement, rotation, luminosit&eacute;, contraste et balance des couleurs. Le programme ne modifie jamais un fichier image.</li>
+<li>Pour les utilisateurs venant du logiciel <a href="https://www.jacobboerema.nl/en/Freeware.htm">Transcript</a> de Jacob Boerema : une commande convertit les anciennes transcriptions RTF en Markdown.</li>
+<li>L'interface est en fran&ccedil;ais ou en anglais.
+<li>Le programme reste utilisable avec plus de 100&nbsp;000 fichiers.</li>
+</ul>
+
+<hr>
+
+<h2>Tutoriel</h2>
+
+<ol>
+<li><b>Installer.</b> Sous Windows, lancez <code>scriptorio-qt-&lt;version&gt;-setup.exe</code> depuis la
+<a href="https://github.com/kk1000kk/scriptorio-qt/releases/latest">derni&egrave;re publication</a>.
+Sous Linux, prenez l'AppImage ou le .deb sur la m&ecirc;me page.
+Avec Python : <code>uv tool install scriptorio-qt</code></li>
+
+<li><b>Ouvrir votre fonds.</b> Choisissez Fichier &gt; Ouvrir un dossier et
+s&eacute;lectionnez le r&eacute;pertoire de vos num&eacute;risations. L'explorateur montre son
+arbre et la premi&egrave;re page s'ouvre. Le d&eacute;marrage suivant revient &agrave; la page
+o&ugrave; vous vous &ecirc;tes arr&ecirc;t&eacute;.</li>
+
+<li><b>Lire et saisir.</b> Zoomez avec Ctrl + molette, glissez l'image pour la
+d&eacute;placer, pivotez-la avec Ctrl+R. Saisissez le texte dans l'&eacute;diteur et
+enregistrez avec Ctrl+S. La transcription est enregistr&eacute;e &agrave; c&ocirc;t&eacute; de
+l'image, avec le m&ecirc;me nom et l'extension <code>.md</code>.</li>
+
+<li><b>Passer &agrave; la page suivante.</b> Alt+Droite ouvre la page suivante du
+r&eacute;pertoire. Le programme demande d'abord pour les changements non
+enregistr&eacute;s.</li>
+
+<li><b>&Eacute;tiqueter les pages.</b> Saisissez une &eacute;tiquette dans la barre au-dessus
+de l'&eacute;diteur, par exemple <i>mariage</i>. La barre propose les &eacute;tiquettes
+d&eacute;j&agrave; en usage. Le bouton &Eacute;tiquettes &agrave; c&ocirc;t&eacute; du champ de recherche filtre
+le fonds avec elles.<br>
+<img src="../assets/fr/tags.png" width="760" alt="Le filtre d'&eacute;tiquettes montre seulement les pages avec l'&eacute;tiquette bapt&ecirc;me"></li>
+
+<li><b>Chercher dans toutes les transcriptions.</b> Appuyez sur Ctrl+Maj+F et
+saisissez un mot. Chaque ligne de transcription trouv&eacute;e se montre sous sa
+page. Un clic ouvre la page et s&eacute;lectionne le passage dans l'&eacute;diteur. La
+recherche de <i>baptis&eacute;</i> trouve aussi <i>BAPTISE</i>.<br>
+<img src="../assets/fr/search.png" width="760" alt="Un r&eacute;sultat de recherche : la ligne trouv&eacute;e sous le nom de la page, le passage s&eacute;lectionn&eacute; dans l'&eacute;diteur"></li>
+</ol>
+
+<hr>
+
+<h2>Avertissements</h2>
+
+<ul>
+<li>Vos fichiers restent simples : des images, des transcriptions .md et deux
+petits fichiers JSON. Tout autre outil peut lire le r&eacute;sultat.</li>
+<li>La v&eacute;rification des mises &agrave; jour contacte GitHub seulement &agrave; votre
+demande. L'installateur Windows et l'AppImage peuvent se mettre &agrave; jour
+eux-m&ecirc;mes.</li>
+</ul>
+
+<hr>
+
+<h2>Sources des pages d'exemple</h2>
+
+<p>Les captures montrent des pages de registre venant de
+<a href="https://commons.wikimedia.org/">Wikimedia Commons</a> :</p>
+
+<ul>
+<li><a href="https://commons.wikimedia.org/wiki/File:Acte_de_bapt%C3%AAme_de_Louis_Charles.jpg">Acte de bapt&ecirc;me de Louis-Charles de France</a>
+(1785, Notre-Dame de Versailles), photo de Michelon2805, licence CC BY-SA 4.0.</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Registre_des_bapt%C3%AAmes_%C3%A9glise_Saint-Gervais_de_Paris.JPG">Registre des bapt&ecirc;mes de Saint-Gervais</a>
+(1865, Paris), photo de Laubri&egrave;re, licence CC BY-SA 3.0.</li>
+</ul>
+
+<p>scriptorio-qt - GPLv3 - <a href="https://github.com/kk1000kk/scriptorio-qt">github.com/kk1000kk/scriptorio-qt</a></p>
+
+</body>
+</html>

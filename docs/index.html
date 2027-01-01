@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scriptorio-qt</title>
+</head>
+<body>
+
+<h1>scriptorio-qt</h1>
+
+<p>[ English | <a href="fr/index.html" lang="fr">Fran&ccedil;ais</a> ]</p>
+
+<p>A desktop tool to transcribe scanned documents.<br>
+It shows an image and the editor for its text in one window.<br>
+Free software (GPLv3), for Windows and Linux.<br>
+A Python and Qt port of <a href="https://sourceforge.net/projects/scriptoria/">Scriptoria</a>, copyright 2010 Jo&atilde;o Marcelo S. Vaz.</p>
+<p>
+<a href="https://github.com/kk1000kk/scriptorio-qt/releases/latest">Download</a> |
+<a href="https://github.com/kk1000kk/scriptorio-qt">Source on GitHub</a>
+</p>
+
+<p><img src="assets/en/main.png" width="760" alt="The window: the explorer, a scanned register page, and the editor with the transcript"></p>
+
+<hr>
+
+<h2>Features</h2>
+
+<ul>
+<li>Two panes: the image on one side, the transcript on the other.</li>
+<li>Each image gets one Markdown file beside it. No project file, no database.</li>
+<li>An explorer shows the directory tree. A check mark shows each page that has a transcript.</li>
+<li>Search all the transcripts below the root directory. Insensitive to case and accents.</li>
+<li>Give custom tags to the pages and filter the archive by them.</li>
+<li>Zoom, pan, rotation, brightness, contrast and color balance. The program never modifies an image file.</li>
+<li>For users moving from Jacob Boerema's <a href="https://www.jacobboerema.nl/en/Freeware.htm">Transcript</a> software: one command converts old RTF transcripts to Markdown.</li>
+<li>The interface is in English or French.
+<li>It stays usable with more than 100&nbsp;000 files.</li>
+</ul>
+
+<hr>
+
+<h2>Tutorial</h2>
+
+<ol>
+<li><b>Install.</b> On Windows, run <code>scriptorio-qt-&lt;version&gt;-setup.exe</code> from the
+<a href="https://github.com/kk1000kk/scriptorio-qt/releases/latest">latest release</a>.
+On Linux, take the AppImage or the .deb from the same page.
+With Python: <code>uv tool install scriptorio-qt</code></li>
+
+<li><b>Open your archive.</b> Select File &gt; Open Folder and choose the directory
+with your scans. The explorer shows its tree, and the first page opens. The
+next start returns to the page where you stopped.</li>
+
+<li><b>Read and type.</b> Zoom with Ctrl + mouse wheel, drag the image to pan,
+rotate with Ctrl+R. Type the text in the editor and save with Ctrl+S. The
+transcript is saved beside the image with the same name and the <code>.md</code> extension.</li>
+
+<li><b>Go to the next page.</b> Alt+Right opens the next page of the directory.
+The program asks about unsaved changes first.</li>
+
+<li><b>Tag the pages.</b> Type a tag in the bar above the editor, for example
+<i>marriage</i>. The bar proposes the tags already in use. The Tags button
+beside the search field filters the archive by them.<br>
+<img src="assets/en/tags.png" width="760" alt="The tag filter shows only the pages with the tag 1755"></li>
+
+<li><b>Search all transcripts.</b> Press Ctrl+Shift+F and type a word. Each matching
+transcript line shows under its page. A click opens the page and selects the match in
+the editor. The search for <i>baptized</i> also finds <i>BAPTIZED</i>.<br>
+<img src="assets/en/search.png" width="760" alt="A search result: the matching line under the page name, the match selected in the editor"></li>
+</ol>
+
+<hr>
+
+<h2>Disclaimers</h2>
+
+<ul>
+<li>Your files stay plain: images, .md transcripts and two small JSON files.
+Any other tool can read the result.</li>
+<li>Check for Updates contacts GitHub only upon your request. The Windows installer
+and the AppImage can update themselves.</li>
+</ul>
+
+<hr>
+
+<h2>Sources of the example pages</h2>
+
+<p>The screenshots show register pages from
+<a href="https://commons.wikimedia.org/">Wikimedia Commons</a>, all in the public domain:</p>
+
+<ul>
+<li><a href="https://commons.wikimedia.org/wiki/File:Henry_Ninham_1796_baptism.jpg">Baptisms 1796</a>,
+the register page with the entry of the painter Henry Ninham.</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Shakespeare_baptismal_record.jpg">Baptisms 1564</a>,
+the christening entry of William Shakespeare, Holy Trinity, Stratford-upon-Avon.</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Harting_Parish_Register_extract_-_3_soldiers_buried_24_November_1643.png">Burials 1643</a>,
+an extract of the Harting parish register.</li>
+</ul>
+
+<p>scriptorio-qt - GPLv3 - <a href="https://github.com/kk1000kk/scriptorio-qt">github.com/kk1000kk/scriptorio-qt</a></p>
+
+</body>
+</html>
