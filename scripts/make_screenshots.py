@@ -1,12 +1,21 @@
-"""Build two demo archives from real Wikimedia Commons scans, then save screenshots.
+"""Make the screenshots of the web site, into docs/assets. Self-contained.
 
-The scans are real register pages (sources and licenses: see the web pages).
-Each transcript holds only the text that the page really shows.
+Run from the repository root, inside the dev shell:
+
+    uv run python scripts/make_screenshots.py
+
+The script downloads five real register scans from Wikimedia Commons into a
+temporary cache, builds one demo archive for each language, and grabs the
+window offscreen. Each transcript holds only the text that the page really
+shows. Sources and licenses: see the sources section of docs/index.html and
+docs/fr/index.html.
 """
 
 import os
 import shutil
 import sys
+import tempfile
+import urllib.request
 from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -19,10 +28,21 @@ from scriptorio_qt.i18n import set_language
 from scriptorio_qt.main_window import MainWindow
 from scriptorio_qt.tags import set_image_tags
 
-OUT = Path("/tmp/sq-pages/assets")
-SCANS = Path("/tmp/sq-commons-dl")
+OUT = Path(__file__).resolve().parent.parent / "docs" / "assets"
+TEMP = Path(tempfile.gettempdir())
+SCANS = TEMP / "scriptorio-qt-commons-scans"
+USER_AGENT = "scriptorio-qt-docs (https://github.com/kk1000kk/scriptorio-qt)"
 
-# directory -> (image file in SCANS, demo name, tags, transcript)
+# Local name -> source file on Wikimedia Commons.
+SOURCES = {
+    "ninham-1796.jpg": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Henry_Ninham_1796_baptism.jpg",
+    "shakespeare-1564.jpg": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Shakespeare_baptismal_record.jpg",
+    "harting-1643.png": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Harting_Parish_Register_extract_-_3_soldiers_buried_24_November_1643.png",
+    "louis-charles-1785.jpg": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Acte_de_bapt%C3%AAme_de_Louis_Charles.jpg",
+    "saint-gervais-1865.jpg": "https://upload.wikimedia.org/wikipedia/commons/3/3c/Registre_des_bapt%C3%AAmes_%C3%A9glise_Saint-Gervais_de_Paris.JPG",
+}
+
+# directory -> (scan, tags, transcript)
 DEMO = {
     "en": {
         "root": "parish-registers",
@@ -31,7 +51,7 @@ DEMO = {
         "filter": "baptism",
         "pages": {
             "norwich-1796/baptisms-p56-57.jpg": (
-                "Henry_Ninham_1796_baptism.jpg",
+                "ninham-1796.jpg",
                 ["baptism", "1796", "Norwich"],
                 "# Baptisms 1796 — page 57 (partial)\n\n"
                 "63. John Son of George Bambridge or Benbridge and Elizabeth\n"
@@ -48,7 +68,7 @@ DEMO = {
                 "6 Nov 1796\n",
             ),
             "stratford-1564/baptisms-april.jpg": (
-                "Shakespeare_baptismal_record.jpg",
+                "shakespeare-1564.jpg",
                 ["baptism", "1564", "Stratford"],
                 "# Baptisms, April 1564\n\n"
                 "26. Gulielmus filius Johannes Shakspere\n\n"
@@ -56,7 +76,7 @@ DEMO = {
                 "Holy Trinity, Stratford-upon-Avon.*\n",
             ),
             "harting-1643/burials-november.png": (
-                "Harting_Parish_Register_extract_-_3_soldiers_buried_24_November_1643.png",
+                "harting-1643.png",
                 ["burial", "1643", "Harting"],
                 "# Burials and baptisms, November–December 1643 (partial)\n\n"
                 "Henry Pitt was buryed Novemb the 18th. 1643\n\n"
@@ -77,7 +97,7 @@ DEMO = {
         "filter": "baptême",
         "pages": {
             "versailles-1785/bapteme-louis-charles.jpg": (
-                "Acte_de_bapt%C3%AAme_de_Louis_Charles.jpg",
+                "louis-charles-1785.jpg",
                 ["baptême", "1785", "Versailles"],
                 "# Baptême de Louis Charles de France — 27 mars 1785\n\n"
                 "L'an mil sept cent quatre vingt cinq, le vingt sept mars,\n"
@@ -97,7 +117,7 @@ DEMO = {
                 "d'Autriche, Reine des Deux-Siciles, sœur de la Reine [...]\n",
             ),
             "paris-1865/registre-titre.jpg": (
-                "Registre_des_bapt%C3%AAmes_%C3%A9glise_Saint-Gervais_de_Paris.JPG",
+                "saint-gervais-1865.jpg",
                 ["baptême", "1865", "Paris"],
                 "# Registre des actes de baptême — 1865\n\n"
                 "Diocèse de Paris. Paroisse St Gervais.\n\n"
@@ -110,15 +130,29 @@ DEMO = {
 }
 
 
+def fetch_scans() -> None:
+    """Download each scan that the cache does not have."""
+    SCANS.mkdir(parents=True, exist_ok=True)
+    for name, url in SOURCES.items():
+        target = SCANS / name
+        if target.exists():
+            continue
+        print("downloading", url)
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            data = response.read()
+        target.write_bytes(data)
+
+
 def build_demo(language: str) -> Path:
-    base = Path(f"/tmp/sq-demo-{language}")
+    base = TEMP / f"scriptorio-qt-demo-{language}"
     if base.exists():
         shutil.rmtree(base)
     root = base / DEMO[language]["root"]
-    for relative, (source, tags, transcript) in DEMO[language]["pages"].items():
+    for relative, (scan, tags, transcript) in DEMO[language]["pages"].items():
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(SCANS / source, target)
+        shutil.copyfile(SCANS / scan, target)
         target.with_suffix(".md").write_text(transcript, encoding="utf-8")
         set_image_tags(target, tags)
     return root
@@ -137,11 +171,12 @@ def run(language: str) -> None:
     (OUT / language).mkdir(parents=True, exist_ok=True)
     set_language(language)
     root = build_demo(language)
-    settings_path = Path(f"/tmp/sq-pages/settings-{language}.ini")
+    settings_path = TEMP / f"scriptorio-qt-shots-{language}.ini"
     settings_path.unlink(missing_ok=True)
-    shutil.rmtree(f"/tmp/sq-pages/cache-{language}", ignore_errors=True)
+    cache = TEMP / f"scriptorio-qt-shots-cache-{language}"
+    shutil.rmtree(cache, ignore_errors=True)
     settings = QSettings(str(settings_path), QSettings.Format.IniFormat)
-    window = MainWindow(settings, Path(f"/tmp/sq-pages/cache-{language}"))
+    window = MainWindow(settings, cache)
     window.resize(1360, 850)
     window.show()
     window.open_path(root)
@@ -165,6 +200,7 @@ def run(language: str) -> None:
 
 
 def main() -> int:
+    fetch_scans()
     app = QApplication(sys.argv)
     # The offscreen platform theme names no icon paths: set them by hand.
     data = QStandardPaths.standardLocations(QStandardPaths.StandardLocation.GenericDataLocation)
