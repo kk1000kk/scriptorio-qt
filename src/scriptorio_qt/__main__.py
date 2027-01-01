@@ -17,6 +17,8 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     app.setDesktopFileName(APP_NAME)  # links the window to scriptorio-qt.desktop
     app.setWindowIcon(QIcon(str(files(__package__).joinpath("icon.png"))))
+    if QIcon.themeName() in ("", "hicolor"):  # no desktop theme: hicolor alone has no action icons
+        QIcon.setFallbackThemeName("breeze")
     set_language(QSettings(APP_NAME, APP_NAME).value("language", ""), app)
     window = MainWindow()
     window.show()

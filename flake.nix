@@ -30,16 +30,16 @@
             libxkbcommon
             mesa # libgbm
             wayland
-            xorg.libX11
-            xorg.libXext
-            xorg.libXrender
-            xorg.libxcb
-            xorg.xcbutil
-            xorg.xcbutilcursor
-            xorg.xcbutilimage
-            xorg.xcbutilkeysyms
-            xorg.xcbutilrenderutil
-            xorg.xcbutilwm
+            libx11
+            libxext
+            libxrender
+            libxcb
+            libxcb-util
+            libxcb-cursor
+            libxcb-image
+            libxcb-keysyms
+            libxcb-render-util
+            libxcb-wm
             zlib
             zstd
           ];
@@ -57,6 +57,10 @@
               UV_PYTHON = python.interpreter;
               UV_PYTHON_DOWNLOADS = "never";
             };
+            # The action icons of the window come from an XDG icon theme.
+            shellHook = ''
+              export XDG_DATA_DIRS=${pkgs.kdePackages.breeze-icons}/share:${pkgs.hicolor-icon-theme}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}
+            '';
           };
         }
       );
