@@ -4,7 +4,7 @@ import sys
 from importlib.resources import files
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtCore import QSettings, QStandardPaths, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -15,8 +15,12 @@ from .main_window import APP_NAME, MainWindow
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setDesktopFileName(APP_NAME)  # links the window to scriptorio-qt.desktop
+    if QStandardPaths.locate(QStandardPaths.StandardLocation.ApplicationsLocation, f"{APP_NAME}.desktop"):
+        app.setDesktopFileName(APP_NAME)  # links the window to scriptorio-qt.desktop
+        # Without the installed desktop file, the name only makes the portal warn.
     app.setWindowIcon(QIcon(str(files(__package__).joinpath("icon.png"))))
+    if QIcon.themeName() in ("", "hicolor"):  # no desktop theme: hicolor alone has no action icons
+        QIcon.setFallbackThemeName("breeze")
     set_language(QSettings(APP_NAME, APP_NAME).value("language", ""), app)
     window = MainWindow()
     window.show()
