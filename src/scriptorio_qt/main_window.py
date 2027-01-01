@@ -41,9 +41,9 @@ from .i18n import available_languages, tr
 from .image_view import ImageView
 from .rotations import image_rotation, set_image_rotation
 from .tag_bar import TagBar
+from .tag_catalog import TagCatalog
 from .updater import check_for_updates
-from .tags import all_tags, available_tags, image_tags, set_image_tags
-from .workdir import IMAGE_EXTENSIONS, TranscriptIndex, fold, list_images, natural_key, neighbor, transcript_path
+from .workdir import IMAGE_EXTENSIONS, TranscriptIndex, list_images, natural_key, neighbor, transcript_path
 
 APP_NAME = "scriptorio-qt"
 POSITIONS = ("left", "right", "top", "bottom")
@@ -99,16 +99,15 @@ class ConvertWorker(QThread):
             self.result = convert_files(self.paths, self._report, self.isInterruptionRequested)
 
 
-class TagsWorker(QThread):
-    """Reads all the tags below the root directory, one time for each root directory."""
+class CatalogWorker(QThread):
+    """Fills the Tag catalog in a thread, one time for each root directory."""
 
-    def __init__(self, root: Path, parent=None):
+    def __init__(self, catalog: TagCatalog, parent=None):
         super().__init__(parent)
-        self.root = root
-        self.tagged: dict[Path, list[str]] = {}
+        self.catalog = catalog
 
     def run(self) -> None:
-        self.tagged = all_tags(self.root, self.isInterruptionRequested)
+        self.catalog.refresh(self.isInterruptionRequested)
 
 
 class IndexWorker(QThread):
@@ -157,11 +156,10 @@ class MainWindow(QMainWindow):
         self.tag_bar = TagBar()
         self.tag_bar.tags_changed.connect(self._set_tags)
         self.filter_tags: list[str] = []
-        # The tags below the root directory. A thread reads them one time. Then the
-        # application keeps them current, with no more read of the directory tree.
-        self._tagged: dict[Path, list[str]] = {}
-        self._tag_edits: dict[Path, list[str]] = {}  # changes made while the thread reads
-        self._tags_worker: TagsWorker | None = None
+        # The Tag catalog of the root directory. A thread fills it one time. Then
+        # each edit writes through it, with no more read of the directory tree.
+        self._catalog: TagCatalog | None = None
+        self._tags_worker: CatalogWorker | None = None
         # The text of the transcripts below the root directory, for the search.
         self._cache_dir = cache_dir or Path(
             QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
@@ -454,9 +452,9 @@ class MainWindow(QMainWindow):
         name = hashlib.sha256(str(directory).encode("utf-8")).hexdigest()[:16]
         self._index = TranscriptIndex(directory, self._cache_dir / f"index-{name}.sqlite")
         self._start_index()
-        self._tagged, self._tag_edits = {}, {}
-        self._tags_worker = TagsWorker(directory, self)
-        self._tags_worker.finished.connect(lambda worker=self._tags_worker: self._tags_read(worker))
+        self._catalog = TagCatalog(directory)
+        self._tags_worker = CatalogWorker(self._catalog, self)
+        self._tags_worker.finished.connect(lambda worker=self._tags_worker: self._catalog_done(worker))
         self._tags_worker.start()
         self.filter_tags = []
         self.tags_button.setText(tr("Tags"))
@@ -756,9 +754,7 @@ class MainWindow(QMainWindow):
 
     def _show_results(self, query: str, matches: list) -> None:
         self.results.clear()
-        tagged = self._tagged
-        wanted = {fold(tag) for tag in self.filter_tags}
-        with_tags = [image for image, tags in tagged.items() if wanted <= {fold(tag) for tag in tags}]
+        with_tags = self._catalog.images_with(self.filter_tags) if self._catalog else {}
         header_font = self.results.font()
         header_font.setBold(True)
 
@@ -771,7 +767,7 @@ class MainWindow(QMainWindow):
             self.results.addItem(item)
 
         if query:
-            if wanted:
+            if self.filter_tags:
                 allowed = set(with_tags)
                 matches = [match for match in matches if match.image in allowed]
             previous = None
@@ -788,13 +784,13 @@ class MainWindow(QMainWindow):
                 count=count, images=images, query=query
             )
         else:
-            with_tags.sort(key=lambda image: natural_key(str(image)))
-            for image in with_tags[:MAX_RESULTS]:
+            images = sorted(with_tags, key=lambda image: natural_key(str(image)))
+            for image in images[:MAX_RESULTS]:
                 add_row(str(image.relative_to(self.root)), image, header=True)
-                add_row(", ".join(tagged[image]), image)
+                add_row(", ".join(with_tags[image]), image)
             count = len(with_tags)
             message = tr("{count} images.").format(count=count)
-        if wanted:
+        if self.filter_tags:
             message += " " + tr("Tags:") + " " + ", ".join(self.filter_tags) + "."
         if count > MAX_RESULTS:
             message += " " + tr("The list shows the first {count}.").format(count=MAX_RESULTS)
@@ -811,47 +807,34 @@ class MainWindow(QMainWindow):
 
     # ----- tags --------------------------------------------------------------
 
-    def _tags_read(self, worker: TagsWorker) -> None:
-        """The thread read all the tags of the root directory."""
+    def _catalog_done(self, worker: CatalogWorker) -> None:
+        """The thread filled the Tag catalog of the root directory."""
         if worker is not self._tags_worker:
             return  # the root directory changed
         self._tags_worker = None
-        self._tagged = worker.tagged
-        self._apply_tag_edits(self._tag_edits)
-        self._tag_edits = {}
         if self.image_path is not None:
             self._show_tags()
         if self.filter_tags:
             self.search()
 
-    def _apply_tag_edits(self, edits: dict[Path, list[str]]) -> None:
-        for image, tags in edits.items():
-            if tags:
-                self._tagged[image] = tags
-            else:
-                self._tagged.pop(image, None)
-
     def _show_tags(self) -> None:
         # The tags of the open image come from one small file. The available tags come from memory.
-        tags = image_tags(self.image_path)
-        self._apply_tag_edits({self.image_path: tags})
-        self.tag_bar.set_tags(tags, available_tags(self._tagged))
+        tags = self._catalog.image_tags(self.image_path)
+        self.tag_bar.set_tags(tags, self._catalog.available())
 
     def _set_tags(self, tags: list[str]) -> None:
         """Write the tags of the open image immediately."""
         try:
-            set_image_tags(self.image_path, tags)
+            self._catalog.set_image_tags(self.image_path, tags)
         except OSError as error:
             QMessageBox.critical(self, APP_NAME, tr("Cannot write the tags.") + f"\n{error}")
-        if self._tags_worker is not None:
-            self._tag_edits[self.image_path] = image_tags(self.image_path)
         self._show_tags()
         if self.filter_tags:
             self.search()
 
     def _fill_tags_menu(self) -> None:
         self.tags_menu.clear()
-        available = available_tags(self._tagged)
+        available = self._catalog.available() if self._catalog else []
         if not available:
             self.tags_menu.addAction(tr("No image has a tag")).setEnabled(False)
             return
