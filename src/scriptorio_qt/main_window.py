@@ -2,13 +2,12 @@
 
 import hashlib
 import json
-import time
 
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QLocale, QSettings, QStandardPaths, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QDir, QLocale, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon, QImageReader, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -41,9 +40,10 @@ from .i18n import available_languages, tr
 from .image_view import ImageView
 from .rotations import image_rotation, set_image_rotation
 from .tag_bar import TagBar
+from .tag_catalog import TagCatalog
+from .task import LatestTask, TaskWorker
 from .updater import check_for_updates
-from .tags import all_tags, available_tags, image_tags, set_image_tags
-from .workdir import IMAGE_EXTENSIONS, TranscriptIndex, fold, list_images, natural_key, neighbor, transcript_path
+from .workdir import IMAGE_EXTENSIONS, TranscriptIndex, list_images, natural_key, neighbor, transcript_path
 
 APP_NAME = "scriptorio-qt"
 POSITIONS = ("left", "right", "top", "bottom")
@@ -71,79 +71,6 @@ class ExplorerModel(QFileSystemModel):
 QImageReader.setAllocationLimit(0)  # A scan can be larger than the default limit of Qt.
 
 
-class ConvertWorker(QThread):
-    """Finds or converts RTF files in a thread, so that the window stays active.
-
-    With `paths=None` it finds the RTF files below the root. With a list, it converts the list.
-    """
-
-    progress = Signal(int, int)  # done, total. The total is 0 during the scan.
-
-    def __init__(self, root: Path, paths: list[Path] | None = None, parent=None):
-        super().__init__(parent)
-        self.root = root
-        self.paths = paths
-        self.result = None
-        self._last_report = 0.0
-
-    def _report(self, done: int, total: int = 0) -> None:
-        now = time.monotonic()
-        if now - self._last_report >= 0.1 or done == total:  # no more than 10 signals each second
-            self._last_report = now
-            self.progress.emit(done, total)
-
-    def run(self) -> None:
-        if self.paths is None:
-            self.result = rtf_without_transcript(self.root, self._report, self.isInterruptionRequested)
-        else:
-            self.result = convert_files(self.paths, self._report, self.isInterruptionRequested)
-
-
-class TagsWorker(QThread):
-    """Reads all the tags below the root directory, one time for each root directory."""
-
-    def __init__(self, root: Path, parent=None):
-        super().__init__(parent)
-        self.root = root
-        self.tagged: dict[Path, list[str]] = {}
-
-    def run(self) -> None:
-        self.tagged = all_tags(self.root, self.isInterruptionRequested)
-
-
-class IndexWorker(QThread):
-    """Makes the transcript index agree with the disk, one time for each root directory."""
-
-    progress = Signal(int)  # transcripts examined
-
-    def __init__(self, index: TranscriptIndex, parent=None):
-        super().__init__(parent)
-        self.index = index
-        self._last_report = 0.0
-
-    def _report(self, count: int) -> None:
-        now = time.monotonic()
-        if now - self._last_report >= 0.2:
-            self._last_report = now
-            self.progress.emit(count)
-
-    def run(self) -> None:
-        self.index.load()  # the text of the last session: searches work immediately
-        self.index.refresh(self.isInterruptionRequested, self._report)
-
-
-class SearchWorker(QThread):
-    """Searches the transcript index in a thread. The search reads no file."""
-
-    def __init__(self, index: TranscriptIndex, query: str, parent=None):
-        super().__init__(parent)
-        self.index, self.query = index, query
-        self.matches = None  # stays None if the search is cancelled
-
-    def run(self) -> None:
-        self.matches = self.index.search(self.query, self.isInterruptionRequested)
-
-
 class MainWindow(QMainWindow):
     def __init__(self, settings: QSettings | None = None, cache_dir: Path | None = None):
         super().__init__()
@@ -157,20 +84,19 @@ class MainWindow(QMainWindow):
         self.tag_bar = TagBar()
         self.tag_bar.tags_changed.connect(self._set_tags)
         self.filter_tags: list[str] = []
-        # The tags below the root directory. A thread reads them one time. Then the
-        # application keeps them current, with no more read of the directory tree.
-        self._tagged: dict[Path, list[str]] = {}
-        self._tag_edits: dict[Path, list[str]] = {}  # changes made while the thread reads
-        self._tags_worker: TagsWorker | None = None
+        # The Tag catalog of the root directory. A task fills it one time. Then
+        # each edit writes through it, with no more read of the directory tree.
+        self._catalog: TagCatalog | None = None
+        self._tags_task = LatestTask(self)
         # The text of the transcripts below the root directory, for the search.
         self._cache_dir = cache_dir or Path(
             QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
         )
         self._index: TranscriptIndex | None = None
-        self._index_worker: IndexWorker | None = None
+        self._index_task = LatestTask(self)
         self._index_label = QLabel()
         self.statusBar().addPermanentWidget(self._index_label)
-        self._search_worker: SearchWorker | None = None
+        self._search_task = LatestTask(self)
         self.text_panel = QWidget()
         self.text_panel.setEnabled(False)
         text_layout = QVBoxLayout(self.text_panel)
@@ -454,10 +380,9 @@ class MainWindow(QMainWindow):
         name = hashlib.sha256(str(directory).encode("utf-8")).hexdigest()[:16]
         self._index = TranscriptIndex(directory, self._cache_dir / f"index-{name}.sqlite")
         self._start_index()
-        self._tagged, self._tag_edits = {}, {}
-        self._tags_worker = TagsWorker(directory, self)
-        self._tags_worker.finished.connect(lambda worker=self._tags_worker: self._tags_read(worker))
-        self._tags_worker.start()
+        catalog = TagCatalog(directory)
+        self._catalog = catalog
+        self._tags_task.run(lambda cancelled, progress: catalog.refresh(cancelled), self._catalog_filled)
         self.filter_tags = []
         self.tags_button.setText(tr("Tags"))
         self.search_edit.clear()
@@ -568,11 +493,8 @@ class MainWindow(QMainWindow):
             return self.save()
         return answer == buttons.Discard
 
-    def _run_with_progress(self, worker, label: str):
-        """Run the worker behind a progress dialog. Return (result, cancelled).
-
-        The worker is a thread with a `progress(done, total)` signal and a `result`.
-        """
+    def _run_with_progress(self, worker: TaskWorker, label: str):
+        """Run the worker behind a progress dialog. Return (result, cancelled)."""
         dialog = QProgressDialog(label.format(done=0, total=0), tr("Cancel"), 0, 0, self)
         dialog.setWindowTitle(APP_NAME)
         dialog.setWindowModality(Qt.WindowModality.WindowModal)
@@ -598,8 +520,10 @@ class MainWindow(QMainWindow):
         """Make a Markdown transcript for each RTF file below the root directory that has none."""
         if self.root is None or not self.maybe_save():
             return
+        root = self.root
         pending, cancelled = self._run_with_progress(
-            ConvertWorker(self.root, None, self), tr("Looking for RTF files...\n{done} found")
+            TaskWorker(lambda cancelled, progress: rtf_without_transcript(root, progress, cancelled), self),
+            tr("Looking for RTF files...\n{done} found"),
         )
         if cancelled:
             return
@@ -614,7 +538,8 @@ class MainWindow(QMainWindow):
         if QMessageBox.question(self, APP_NAME, question, buttons.Yes | buttons.No, buttons.Yes) != buttons.Yes:
             return
         result, _ = self._run_with_progress(
-            ConvertWorker(self.root, pending, self), tr("Converting the RTF files...\n{done} of {total}")
+            TaskWorker(lambda cancelled, progress: convert_files(pending, progress, cancelled), self),
+            tr("Converting the RTF files...\n{done} of {total}"),
         )
         message = tr("{count} transcripts made.").format(count=result.converted)
         if result.cancelled:
@@ -632,47 +557,43 @@ class MainWindow(QMainWindow):
 
     def _start_index(self) -> None:
         """Read the changes of the root directory into the transcript index, in a thread."""
-        self._stop_index()
-        worker = IndexWorker(self._index, self)
-        worker.progress.connect(
-            lambda count: self._index_label.setText(tr("Reading the transcripts... {count}").format(count=count))
-        )
-        worker.finished.connect(lambda worker=worker: self._index_done(worker))
-        self._index_worker = worker
-        self._index_label.setText(tr("Reading the transcripts... {count}").format(count=0))
-        worker.start()
+        index = self._index
 
-    def _index_done(self, worker: IndexWorker) -> None:
-        if worker is self._index_worker:
-            self._index_worker = None
-            self._index_label.clear()
-            if self.search_edit.text().strip():
-                self.search()  # the result with the complete index
-        worker.deleteLater()
+        def fill(cancelled, progress):
+            index.load()  # the text of the last session: searches work immediately
+            index.refresh(cancelled, progress)
+
+        self._index_label.setText(tr("Reading the transcripts... {count}").format(count=0))
+        self._index_task.run(
+            fill,
+            self._index_done,
+            lambda count, _total: self._index_label.setText(
+                tr("Reading the transcripts... {count}").format(count=count)
+            ),
+        )
+
+    def _index_done(self, _result) -> None:
+        self._index_label.clear()
+        if self.search_edit.text().strip():
+            self.search()  # the result with the complete index
 
     def _stop_index(self) -> None:
-        if self._index_worker is not None:
-            self._index_worker.requestInterruption()
-            self._index_worker.wait()
-            self._index_worker = None
-            self._index_label.clear()
+        self._index_task.stop()
+        self._index_label.clear()
 
     def _stop_workers(self) -> None:
-        self._stop_search()
+        self._search_task.stop()
         self._stop_index()
-        if self._tags_worker is not None:
-            self._tags_worker.requestInterruption()
-            self._tags_worker.wait()
-            self._tags_worker = None
+        self._tags_task.stop()
 
     def wait_idle(self) -> None:
         """Wait for the background work and show its results. For the tests."""
         while True:
-            workers = [w for w in (self._tags_worker, self._index_worker, self._search_worker) if w is not None]
-            for worker in workers:
-                worker.wait()
-            QApplication.processEvents()  # a result can start a new worker
-            if not workers:
+            tasks = [task for task in (self._tags_task, self._index_task, self._search_task) if task.running]
+            for task in tasks:
+                task.wait()
+            QApplication.processEvents()  # a result can start a new task
+            if not tasks:
                 break
 
     def closeEvent(self, event) -> None:
@@ -723,16 +644,10 @@ class MainWindow(QMainWindow):
         self.search_edit.setFocus()
         self.search_edit.selectAll()
 
-    def _stop_search(self) -> None:
-        if self._search_worker is not None:
-            self._search_worker.requestInterruption()
-            self._search_worker.wait()  # no longer than the read of one file
-            self._search_worker = None
-
     def search(self) -> None:
         """Show the explorer, or the images that agree with the search text and the selected tags."""
         self._search_timer.stop()
-        self._stop_search()
+        self._search_task.stop()
         query = self.search_edit.text().strip()
         if self.root is None or not (query or self.filter_tags):
             self.results.clear()
@@ -742,23 +657,19 @@ class MainWindow(QMainWindow):
         if not query:
             self._show_results("", [])  # tags only: the answer is in memory
             return
-        worker = SearchWorker(self._index, query, self)
-        worker.finished.connect(lambda worker=worker: self._search_done(worker))
-        self._search_worker = worker
-        worker.start()
+        index = self._index
+        self._search_task.run(
+            lambda cancelled, progress: index.search(query, cancelled),
+            lambda matches, query=query: self._search_done(query, matches),
+        )
 
-    def _search_done(self, worker: SearchWorker) -> None:
-        if worker is self._search_worker:  # not a search that a newer one replaced
-            self._search_worker = None
-            if worker.matches is not None:
-                self._show_results(worker.query, worker.matches)
-        worker.deleteLater()
+    def _search_done(self, query: str, matches) -> None:
+        if matches is not None:  # None: the search was cancelled
+            self._show_results(query, matches)
 
     def _show_results(self, query: str, matches: list) -> None:
         self.results.clear()
-        tagged = self._tagged
-        wanted = {fold(tag) for tag in self.filter_tags}
-        with_tags = [image for image, tags in tagged.items() if wanted <= {fold(tag) for tag in tags}]
+        with_tags = self._catalog.images_with(self.filter_tags) if self._catalog else {}
         header_font = self.results.font()
         header_font.setBold(True)
 
@@ -771,7 +682,7 @@ class MainWindow(QMainWindow):
             self.results.addItem(item)
 
         if query:
-            if wanted:
+            if self.filter_tags:
                 allowed = set(with_tags)
                 matches = [match for match in matches if match.image in allowed]
             previous = None
@@ -788,13 +699,13 @@ class MainWindow(QMainWindow):
                 count=count, images=images, query=query
             )
         else:
-            with_tags.sort(key=lambda image: natural_key(str(image)))
-            for image in with_tags[:MAX_RESULTS]:
+            images = sorted(with_tags, key=lambda image: natural_key(str(image)))
+            for image in images[:MAX_RESULTS]:
                 add_row(str(image.relative_to(self.root)), image, header=True)
-                add_row(", ".join(tagged[image]), image)
+                add_row(", ".join(with_tags[image]), image)
             count = len(with_tags)
             message = tr("{count} images.").format(count=count)
-        if wanted:
+        if self.filter_tags:
             message += " " + tr("Tags:") + " " + ", ".join(self.filter_tags) + "."
         if count > MAX_RESULTS:
             message += " " + tr("The list shows the first {count}.").format(count=MAX_RESULTS)
@@ -811,47 +722,31 @@ class MainWindow(QMainWindow):
 
     # ----- tags --------------------------------------------------------------
 
-    def _tags_read(self, worker: TagsWorker) -> None:
-        """The thread read all the tags of the root directory."""
-        if worker is not self._tags_worker:
-            return  # the root directory changed
-        self._tags_worker = None
-        self._tagged = worker.tagged
-        self._apply_tag_edits(self._tag_edits)
-        self._tag_edits = {}
+    def _catalog_filled(self, _result) -> None:
+        """The task filled the Tag catalog of the root directory."""
         if self.image_path is not None:
             self._show_tags()
         if self.filter_tags:
             self.search()
 
-    def _apply_tag_edits(self, edits: dict[Path, list[str]]) -> None:
-        for image, tags in edits.items():
-            if tags:
-                self._tagged[image] = tags
-            else:
-                self._tagged.pop(image, None)
-
     def _show_tags(self) -> None:
         # The tags of the open image come from one small file. The available tags come from memory.
-        tags = image_tags(self.image_path)
-        self._apply_tag_edits({self.image_path: tags})
-        self.tag_bar.set_tags(tags, available_tags(self._tagged))
+        tags = self._catalog.image_tags(self.image_path)
+        self.tag_bar.set_tags(tags, self._catalog.available())
 
     def _set_tags(self, tags: list[str]) -> None:
         """Write the tags of the open image immediately."""
         try:
-            set_image_tags(self.image_path, tags)
+            self._catalog.set_image_tags(self.image_path, tags)
         except OSError as error:
             QMessageBox.critical(self, APP_NAME, tr("Cannot write the tags.") + f"\n{error}")
-        if self._tags_worker is not None:
-            self._tag_edits[self.image_path] = image_tags(self.image_path)
         self._show_tags()
         if self.filter_tags:
             self.search()
 
     def _fill_tags_menu(self) -> None:
         self.tags_menu.clear()
-        available = available_tags(self._tagged)
+        available = self._catalog.available() if self._catalog else []
         if not available:
             self.tags_menu.addAction(tr("No image has a tag")).setEnabled(False)
             return
