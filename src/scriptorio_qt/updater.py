@@ -2,39 +2,22 @@
 
 from importlib.metadata import version
 
-from PySide6.QtCore import QThread, QUrl, Signal
+from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMessageBox
 
 from . import update
 from .i18n import tr
+from .task import TaskWorker
 
 APP_NAME = "scriptorio-qt"
 MEGABYTE = 1024 * 1024
 
 
-class TaskWorker(QThread):
-    """Runs `task(report, cancelled)` in a thread. `report(done, total)` shows progress."""
-
-    progress = Signal(int, int)
-
-    def __init__(self, task, parent=None):
-        super().__init__(parent)
-        self._task = task
-        self.result = None
-        self.error: Exception | None = None
-
-    def run(self) -> None:
-        try:
-            self.result = self._task(self.progress.emit, self.isInterruptionRequested)
-        except Exception as error:  # shown to the user by the caller
-            self.error = error
-
-
 def check_for_updates(window) -> None:
     """Ask GitHub for the latest release, then offer the update."""
     current = version(APP_NAME)
-    worker = TaskWorker(lambda report, cancelled: update.fetch_latest(), window)
+    worker = TaskWorker(lambda cancelled, progress: update.fetch_latest(), window)
     release, cancelled = window._run_with_progress(worker, tr("Looking for a new version..."))
     if cancelled:
         return
@@ -89,8 +72,8 @@ def _download_and_apply(window, kind: str, asset: update.Asset) -> None:
         QMessageBox.warning(window, APP_NAME, tr("The update failed.") + f"\n{error}")
         return
 
-    def task(report, cancelled):
-        megabytes = lambda done, total: report(done // MEGABYTE, max(1, total // MEGABYTE))
+    def task(cancelled, progress):
+        megabytes = lambda done, total: progress(done // MEGABYTE, max(1, total // MEGABYTE))
         return update.download(asset, directory, megabytes, cancelled)
 
     worker = TaskWorker(task, window)
